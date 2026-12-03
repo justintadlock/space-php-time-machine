@@ -84,6 +84,32 @@ button:focus-visible,input:focus-visible,label.mode:focus-within{outline:3px sol
 .gauges{display:flex;gap:12px}
 .gauge{background:var(--well);border:2px solid var(--line);border-radius:10px;padding:8px 14px;display:flex;flex-direction:column;align-items:flex-end;min-width:128px}
 .gauge b{font:500 32px/1.1 'Oswald',sans-serif;font-variant-numeric:tabular-nums}
+/* learning strip, docs, diagnostics */
+.learn{display:flex;gap:16px;align-items:flex-start;padding:16px 20px;border-radius:12px;border:1px solid #5A4228;background:linear-gradient(90deg,#2E2419,#26231F 60%,#232526)}
+.learn svg{flex:none;margin-top:2px}
+.learn p{margin:4px 0 10px;font-size:15px;line-height:1.6;color:#F1E6D3;max-width:80ch}
+.docs{display:flex;flex-wrap:wrap;gap:8px}
+a.doc{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:4px 12px;border-radius:999px;border:1px solid #6B4A2A;background:rgba(255,138,31,.08);color:var(--amber);font-size:13px;text-decoration:none}
+a.doc:hover{background:rgba(255,138,31,.18);color:#FFD3A1}
+a.doc:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+a.doc small{color:var(--faint);font-size:11px}
+.slot.full.ok{border-color:var(--green);background:rgba(76,211,138,.16)}
+.slot.full.mis{border-color:var(--amber);background:rgba(255,177,92,.14)}
+.slot.full.bad{border-color:#FF6B6B;background:rgba(255,107,107,.16)}
+.mark{display:inline-block;margin-left:8px;font:600 11px 'Oswald',sans-serif;letter-spacing:.1em;padding:1px 6px;border-radius:4px;vertical-align:1px}
+.ok>.mark{background:var(--green);color:#08120D}.mis>.mark{background:var(--amber);color:#2A1A05}.bad>.mark{background:#FF6B6B;color:#2A0808}
+.diag{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.diag li{display:flex;gap:12px;align-items:flex-start;padding:10px 12px;border-radius:8px;background:var(--well);border-left:4px solid var(--line);font-size:14px;line-height:1.55}
+.diag li.bad{border-left-color:#FF6B6B}.diag li.mis{border-left-color:var(--amber)}.diag li.ok{border-left-color:var(--green)}
+.diag b{flex:none;font:500 12px 'Oswald',sans-serif;letter-spacing:.12em;padding-top:2px;min-width:72px}
+.diag li.bad b{color:#FF8A8A}.diag li.mis b{color:var(--amber)}.diag li.ok b{color:var(--green)}
+.diag code,.decode code{font:inherit;font-size:13px;background:rgba(0,0,0,.35);padding:2px 6px;border-radius:4px;white-space:pre-wrap;overflow-wrap:anywhere}
+.diag .why{display:block;margin-top:4px;color:var(--ink)}
+.decode{border-top:1px solid rgba(76,211,138,.3);padding-top:12px}
+.decode summary{cursor:pointer;font:500 14px 'Oswald',sans-serif;letter-spacing:.12em;color:#8FDDB2;min-height:32px}
+.decode ul{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:10px}
+.decode li{font-size:14px;line-height:1.55;color:#DDF6E8}
+.decode li>span{display:block;margin-top:3px}
 /* module bay */
 .bay{flex:999 1 600px;display:flex;flex-direction:column;gap:14px}
 .tiles{display:flex;flex-wrap:wrap;gap:12px}
@@ -120,7 +146,8 @@ button:focus-visible,input:focus-visible,label.mode:focus-within{outline:3px sol
 .flawless{position:absolute;top:14px;right:18px;font:700 13px 'Oswald',sans-serif;letter-spacing:.18em;color:var(--gold);border:2px solid var(--gold);border-radius:6px;padding:3px 10px;transform:rotate(4deg)}
 .bd{display:flex;justify-content:space-between;gap:12px;font-size:14px;font-variant-numeric:tabular-nums}
 .bd.total{border-top:1px solid rgba(76,211,138,.4);padding-top:6px;margin-top:2px;font-weight:600}
-.rocket{position:absolute;right:30px;bottom:-90px;width:44px;animation:lift 1.8s cubic-bezier(.5,0,.9,.5) forwards;pointer-events:none}
+.result>div{position:relative;z-index:1}
+.rocket{z-index:0;opacity:.9;position:absolute;right:30px;bottom:-90px;width:44px;animation:lift 1.8s cubic-bezier(.5,0,.9,.5) forwards;pointer-events:none}
 @keyframes lift{0%{transform:translateY(0)}100%{transform:translateY(-420px)}}
 /* briefing */
 .hero{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:20px;align-items:stretch}
@@ -240,6 +267,10 @@ td .rel{color:var(--faint);font-size:12px;display:block}
 <ol class="path" id="path"></ol>
 <div class="path-cap"><span id="path-left"></span><span id="path-right"></span></div>
 </nav>
+<section class="learn" aria-label="Your objective">
+<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#FFB15C" stroke-width="1.8" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5"/><path d="M8 7h7M8 11h5"/></svg>
+<div><span class="lab" style="color:var(--amber)">Your objective</span><p id="g-brief" style="margin-bottom:0"></p></div>
+</section>
 <div class="row">
 <section class="code tele" aria-label="Legacy code from 2014">
 <div class="codehead"><span class="lab">Telemetry · received 2014</span><span class="stamp" id="t-stamp">LEGACY</span></div>
@@ -255,7 +286,8 @@ td .rel{color:var(--faint);font-size:12px;display:block}
 <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><span class="lab">Module bay</span><span class="keys">Some modules are faulty</span></div>
 <div class="tiles" id="tiles"></div>
 <div class="msg" id="msg" role="status" aria-live="polite"></div>
-<div class="ground" id="ground" hidden><b>GROUND</b><span id="ground-text"></span></div>
+<ul class="diag" id="diag" hidden aria-label="Launch diagnostics"></ul>
+<div class="ground" id="ground" hidden><b>GROUND</b><div style="display:flex;flex-direction:column;gap:10px"><span id="ground-text"></span><div class="docs" id="ground-docs"></div></div></div>
 </section>
 <section class="panel side" aria-label="Launch controls">
 <div class="status" id="status"><i></i><span id="status-text">Awaiting modules</span></div>
@@ -270,7 +302,10 @@ td .rel{color:var(--faint);font-size:12px;display:block}
 <div style="flex:999 1 460px;display:flex;flex-direction:column;gap:10px">
 <span class="lab" style="color:#8FDDB2">Debrief</span>
 <h2 id="r-title">LIFTOFF</h2>
+<p id="r-concept" style="font-weight:600"></p>
 <p id="r-lesson"></p>
+<div class="docs" id="r-docs"></div>
+<details class="decode" id="r-decode"><summary>WHY THE FAULTY MODULES FAILED</summary><ul id="r-decode-list"></ul></details>
 </div>
 <div style="flex:1 1 260px;display:flex;flex-direction:column;gap:6px">
 <div id="r-bd"></div>
@@ -301,7 +336,7 @@ td .rel{color:var(--faint);font-size:12px;display:block}
 <div class="row">
 <section class="panel" style="flex:999 1 560px">
 <span class="lab">Stage report</span>
-<div class="scroll" style="margin-top:8px"><table><thead><tr><th>Stage</th><th>Feature</th><th class="num">Time</th><th>Hint</th><th class="num">Aborts</th><th class="num">Fuel</th></tr></thead><tbody id="d-table"></tbody></table></div>
+<div class="scroll" style="margin-top:8px"><table><thead><tr><th>Stage</th><th>Feature</th><th class="num">Time</th><th>Hint</th><th class="num">Aborts</th><th class="num">Fuel</th><th>Learn more</th></tr></thead><tbody id="d-table"></tbody></table></div>
 </section>
 <section class="panel" style="flex:1 1 300px">
 <span class="lab">Flight log · top crews</span>
@@ -496,6 +531,138 @@ const STAGES = [
     lesson: "str_contains(?, 'PHP') (8.6) builds the one-argument closure for you: no function keyword, no return, no variable name to invent." }
 ];
 
+// ---------- Teaching content, keyed by stage title ----------
+// concept: what the feature is (shown after the stage is cleared).
+// objective: what to do, without giving away syntax (shown while playing; see OBJECTIVES below).
+// why: for each faulty tile id, why it's wrong (shown after an abort and in the debrief).
+// docs: [label, php.net URL] pairs.
+const PHP = "https://www.php.net/manual/en/";
+const META = {
+  "NULL & TYPES": {
+    concept: "Type declarations let PHP check what goes in and out of a function. A leading ? makes a type nullable, and ?? supplies a fallback when a value is null or missing.",
+    why: { x: "string? isn't valid PHP. A nullable type puts the ? in front: ?string.", y: "?? binds more loosely than the dot, so this reads ('Hello, ' . $name) ?? 'friend' and the fallback never kicks in. Wrap the ?? part in parentheses." },
+    docs: [["Type declarations", PHP + "language.types.declarations.php"], ["Null coalescing ??", PHP + "language.operators.comparison.php"]] },
+  "SPACESHIP": {
+    concept: "A sort callback must return a negative number, zero or a positive number. The spaceship operator <=> produces exactly that in one step.",
+    why: { b: "<> means 'not equal'. It returns true or false, not -1, 0 or 1, so usort() can't tell which ship is faster.", c: ">=< isn't a PHP operator. The spaceship is <=>." },
+    docs: [["Comparison operators", PHP + "language.operators.comparison.php"], ["usort()", PHP + "function.usort.php"]] },
+  "ARROW FUNCTIONS": {
+    concept: "Arrow functions are short closures for a single expression. They capture variables from the surrounding scope automatically, by value.",
+    why: { b: "Arrow functions don't take a use() clause; they capture $taxRate on their own. Adding use() is a parse error.", c: "An arrow function's body is one expression. Braces and return aren't allowed; that's what function () {} is for." },
+    docs: [["Arrow functions", PHP + "functions.arrow.php"], ["array_map()", PHP + "function.array-map.php"]] },
+  "TYPED CARGO HOLD": {
+    concept: "Since 7.4, properties can declare types that PHP enforces at runtime, and ??= assigns a value only when the left side is null or not set.",
+    why: { x: "PHP puts the property type before the name. A colon after the name is TypeScript style.", y: "?= isn't an operator. Null coalescing assignment is ??=." },
+    docs: [["Typed properties", PHP + "language.oop5.properties.php"], ["Assignment operators", PHP + "language.operators.assignment.php"]] },
+  "MATCH POINT": {
+    concept: "match is an expression: it returns a value, compares with strict ===, needs no break, and throws UnhandledMatchError if no arm matches.",
+    why: { d: "match arms don't use case, and they end with a comma, not a semicolon.", e: "A match arm uses =>. The colon belongs to switch." },
+    docs: [["match", PHP + "control-structures.match.php"]] },
+  "NULLSAFE DOCKING": {
+    concept: "The nullsafe operator ?-> short-circuits a chain: if the left side is null, the whole chain evaluates to null instead of throwing.",
+    why: { b: "The question mark goes before the arrow: ?->, not ->?.", c: "Only $user is guarded. If getAddress() returns null, ->getCountry() still throws. Every link that can be null needs its own ?->." },
+    docs: [["Nullsafe operator", PHP + "language.oop5.basic.php#language.oop5.basic.nullsafe"]] },
+  "NAMED COORDINATES": {
+    concept: "str_contains() asks 'is this substring in here?' directly. Named arguments pass a value by parameter name, so a bare true explains itself.",
+    why: { c: "Arguments are reversed. str_contains() takes the haystack first, so this asks whether 'PHP' contains your title.", d: "The parameter is called $preserve_keys. A named argument must match the real name exactly, or PHP throws an Error.", e: "Positional arguments can't follow a named one. Pass 0, 3 first, then preserve_keys: true." },
+    docs: [["str_contains()", PHP + "function.str-contains.php"], ["Named arguments", PHP + "functions.arguments.php#functions.named-arguments"]] },
+  "ENUM ORBIT": {
+    concept: "Enums define a closed set of values as a real type. A backed enum gives each case a string or int you can store and load with from() and tryFrom().",
+    why: { x: "Enums don't extend anything. The backing type goes after a colon: enum Status: string.", y: "Enum values are cases, not constants. An enum can hold constants, but they aren't its values." },
+    docs: [["Enumerations", PHP + "language.enumerations.php"], ["Backed enums", PHP + "language.enumerations.backed.php"]] },
+  "FIRST-CLASS CREW": {
+    concept: "Writing ... inside a call's parentheses, like strlen(...), turns any function or method into a Closure. No callable strings or arrays needed.",
+    why: { c: "$this->formatName without parentheses reads a property called formatName, not the method.", d: "strlen() with empty parentheses calls strlen right now, with no argument, which is an error. You want strlen(...)." },
+    docs: [["First-class callable syntax", PHP + "functions.first_class_callable_syntax.php"]] },
+  "READONLY CARGO": {
+    concept: "Constructor promotion declares and assigns properties straight from the constructor's parameters. A readonly class makes every property write-once.",
+    why: { c: "The modifier comes first: readonly class Point.", u: "Readonly properties must be typed, and every property of a readonly class is readonly. public $x has no type." },
+    docs: [["Constructor promotion", PHP + "language.oop5.decon.php#language.oop5.decon.constructor.promotion"], ["Readonly properties", PHP + "language.oop5.properties.php#language.oop5.properties.readonly-properties"]] },
+  "DICE IN ZERO-G": {
+    concept: "The Random extension puts randomness in objects: an engine holds the seed and state, and a Randomizer turns it into ints, floats, shuffles and picks.",
+    why: { c: "Randomizer takes an engine object, not a seed. The seed goes to the engine: new Mt19937(42).", d: "Randomizer has no rand() method. For an integer in a range, use getInt()." },
+    docs: [["Random\\Randomizer", PHP + "class.random-randomizer.php"], ["Mt19937 engine", PHP + "class.random-engine-mt19937.php"]] },
+  "CONSTANT VELOCITY": {
+    concept: "Class, interface and enum constants can declare a type, so child classes and implementations can't quietly change it.",
+    why: { b: "Constants don't take a colon type like return types do. The type goes after const.", c: "The keyword comes first: const string, not string const." },
+    docs: [["Class constants", PHP + "language.oop5.constants.php"]] },
+  "SIGNAL CHECK": {
+    concept: "json_validate() checks whether a string is valid JSON without decoding it, so it never spends memory building arrays or objects.",
+    why: { b: "The JSON text null is valid, but json_decode() returns null for it, so this calls valid JSON invalid.", c: "There's no json_is_valid(). The function is json_validate()." },
+    docs: [["json_validate()", PHP + "function.json-validate.php"]] },
+  "OVERRIDE PROTOCOL": {
+    concept: "Mark a method #[\\Override] and PHP checks at compile time that a parent class or interface really declares it. Upstream renames become errors, not silent bugs.",
+    why: { b: "@override is a docblock-style annotation. PHP attributes are written #[ ].", c: "The attribute is \\Override, singular. PHP doesn't validate unknown attribute names, so a typo does nothing at all." },
+    docs: [["#[\\Override]", PHP + "class.override.php"], ["Attributes", PHP + "language.attributes.overview.php"]] },
+  "HOOKED": {
+    concept: "Property hooks attach get and set behavior to the property itself. The short form set => expression stores the expression's result.",
+    why: { g: "A get hook has no $value; that variable only exists in set. This would also run ucfirst() on every read instead of once on write.", f: "Hooks aren't methods. Inside the property's braces you write set => ..., with no function keyword." },
+    docs: [["Property hooks", PHP + "language.oop5.property-hooks.php"]] },
+  "SEARCH AND RESCUE": {
+    concept: "array_find() returns the first element your callback accepts, or null if none do. Its siblings array_find_key(), array_any() and array_all() arrived with it.",
+    why: { b: "array_filter() returns an array of every match, not a single user.", c: "array_search() looks for a value, not a callback, and takes the needle first." },
+    docs: [["array_find()", PHP + "function.array-find.php"]] },
+  "LOOK, DON'T TOUCH": {
+    concept: "Asymmetric visibility gives a property separate read and write visibility: anyone can read it, only the class can change it.",
+    why: { b: "Read visibility comes first, then the narrower (set) visibility. There's no (get) modifier.", c: "readonly(set) doesn't exist. readonly means write-once; private(set) means only this class writes." },
+    docs: [["Asymmetric visibility", PHP + "language.oop5.visibility.php"]] },
+  "NO PARENS NEEDED": {
+    concept: "Since 8.4 you can call methods or read properties on a new object directly, without wrapping new Rocket() in another pair of parentheses.",
+    why: { b: "The constructor's own () are still required. Without them PHP can't tell where the class name ends.", c: "new (...) creates a class whose name comes from an expression. (Rocket) is a constant lookup, not the class." },
+    docs: [["What's new in PHP 8.4", PHP + "migration84.new-features.php"]] },
+  "PIPE DREAM": {
+    concept: "The pipe operator |> passes the value on its left into the callable on its right, so a chain of calls reads in the order it runs.",
+    why: { b: "trim without (...) is read as a constant, not a callable. Each step needs to be a callable like trim(...).", c: "The value has to come first; the pipe flows left to right into each callable." },
+    docs: [["Pipe operator", PHP + "language.operators.functional.php"]] },
+  "FIRST AND LAST": {
+    concept: "array_first() and array_last() return the first and last values without moving the array's internal pointer, and null for an empty array.",
+    why: { c: "$items[0] only works when the array has a key 0. Filtered and associative arrays often don't.", d: "array_key_last() returns the last key, not the last value." },
+    docs: [["array_first()", PHP + "function.array-first.php"], ["array_last()", PHP + "function.array-last.php"]] },
+  "THE PIPELINE": {
+    concept: "Pipes need one-argument callables. Partial function application makes them: a ? placeholder leaves one argument open and returns a closure.",
+    why: { e: "There's no str_slug() in PHP; helpers like that live in frameworks.", f: "ucwords() capitalizes words, and a slug should be lowercase." },
+    docs: [["Pipe operator", PHP + "language.operators.functional.php"], ["Partial function application", PHP + "functions.partial-application.php"]] },
+  "SAFE LANDING": {
+    concept: "clamp() limits a value to a range: it returns the value if it fits, otherwise the nearest bound. It throws a ValueError if min is greater than max.",
+    why: { b: "The value comes first: clamp($value, $min, $max). This version throws a ValueError whenever $volume is below 100.", c: "clamp(0, 100) runs immediately with only two arguments. To pipe into it, leave a hole: clamp(?, 0, 100)." },
+    docs: [["clamp()", PHP + "function.clamp.php"]] },
+  "DEFAULT ORBIT": {
+    concept: "As of 8.6 a readonly property can declare a default value. The default counts as its one initialization, so nothing can assign it again.",
+    why: { b: "=> isn't assignment. A default value uses =.", c: "Constants don't have a $ name, and a constant can't satisfy an interface's property." },
+    docs: [["Readonly properties", PHP + "language.oop5.properties.php#language.oop5.properties.readonly-properties"]] },
+  "PARTIAL ECLIPSE": {
+    concept: "Call a function with ? in place of an argument you don't have yet, and you get back a closure that takes it. Perfect for callbacks.",
+    why: { b: "Arguments are swapped. This keeps titles that 'PHP' contains, instead of titles that contain 'PHP'.", c: "$title doesn't exist here. The ? placeholder stands in for each element." },
+    docs: [["Partial function application", PHP + "functions.partial-application.php"], ["str_contains()", PHP + "function.str-contains.php"]] }
+};
+const OBJECTIVES = {
+  "NULL & TYPES": "Make greet() declare what it accepts and returns, including that $name might be missing, and replace the isset() ternary with a shorter fallback.",
+  "SPACESHIP": "This callback spends five lines deciding which ship is faster. PHP 7.0 added one operator built for exactly this kind of comparison.",
+  "ARROW FUNCTIONS": "Shrink the tax callback to one line with the shorter closure syntax from PHP 7.4.",
+  "TYPED CARGO HOLD": "Swap the @var docblock for a type PHP actually enforces, and collapse the 'set it if it's missing' check into one statement.",
+  "MATCH POINT": "Turn this switch into a single expression that assigns $label directly.",
+  "NULLSAFE DOCKING": "Fetch the user's country in one line, with no nested null checks, and still end up with null if something along the way is missing.",
+  "NAMED COORDINATES": "Replace the strpos() !== false check with a function that says what it means, and make that mysterious true argument explain itself.",
+  "ENUM ORBIT": "Turn this bag of string constants into a real type that only allows these two statuses.",
+  "FIRST-CLASS CREW": "Stop passing functions around as strings and arrays. PHP 8.1 can turn a function or method into a closure directly.",
+  "READONLY CARGO": "Cut the boilerplate: declare and assign the coordinates in the constructor itself, and make the whole object immutable.",
+  "DICE IN ZERO-G": "Roll a seeded die without touching global random state, using the object-based random API from PHP 8.2.",
+  "CONSTANT VELOCITY": "Lock VERSION down so every class implementing this interface has to keep it a string.",
+  "SIGNAL CHECK": "Check whether $payload is valid JSON without decoding it.",
+  "OVERRIDE PROTOCOL": "That comment promises launch() overrides a parent method, but nothing checks it. Make PHP enforce the promise.",
+  "HOOKED": "Delete the getter and setter, and move the capitalize-on-write rule onto the property itself.",
+  "SEARCH AND RESCUE": "Find the first admin without writing a loop.",
+  "LOOK, DON'T TOUCH": "Let anyone read the order total, but only the Order class change it, without writing a getter.",
+  "NO PARENS NEEDED": "Call name() on a brand-new Rocket without the extra wrapping parentheses.",
+  "PIPE DREAM": "Rewrite the nested calls so they read in the order they run.",
+  "FIRST AND LAST": "Grab the first and last values without reset() and end(), which move the array's internal pointer.",
+  "THE PIPELINE": "Turn the four reassignments into one chain where each step feeds the next, including the steps that need extra arguments.",
+  "SAFE LANDING": "Keep $volume between 0 and 100 with one purpose-built function instead of the max(min()) sandwich.",
+  "DEFAULT ORBIT": "Drop the constructor and give $maxRetries its fixed value right where it's declared.",
+  "PARTIAL ECLIPSE": "Replace the throwaway closure with a callback built straight from str_contains()."
+};
+STAGES.forEach((s) => Object.assign(s, META[s.title] || { concept: "", why: {}, docs: [] }, { objective: OBJECTIVES[s.title] || "" }));
+
 
 // ---------- Flight log: swap these two functions for a Spacefast Function backed by env.DB ----------
 const LOG_KEY = "ptm-flight-log";
@@ -589,6 +756,10 @@ const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) {
 const fmt = (n) => Number(n).toLocaleString("en-US");
 const fmtTime = (s) => (s >= 60 ? Math.floor(s / 60) + "m " : "") + (s % 60) + "s";
 
+const MARK = { ok: "GOOD", mis: "WRONG SLOT", bad: "FAULTY" };
+const docLinks = (docs) => (docs || []).map((d) => '<a class="doc" href="' + esc(d[1]) + '" target="_blank" rel="noopener">' + esc(d[0]) + ' <small>php.net ↗</small></a>').join("");
+const decoys = (S) => Object.keys(S.tiles).filter((id) => !S.answers.some((a) => a.includes(id)));
+
 function show(id) { for (const s of document.querySelectorAll(".screen")) s.hidden = s.id !== id; window.scrollTo(0, 0); }
 
 function newRun(callsign, mode) {
@@ -599,8 +770,8 @@ function newRun(callsign, mode) {
 function startStage(i) {
   run.stage = i;
   const S = run.stages[i];
-  st = { tray: shuffle(Object.keys(S.tiles)), placed: Array(slotCount(S)).fill(null), hint: false, wrong: 0, start: Date.now(), stopped: null, cleared: false, pop: -1, wasArmed: false };
-  $("play").hidden = false; $("result").hidden = true; $("ground").hidden = true; $("msg").textContent = "";
+  st = { tray: shuffle(Object.keys(S.tiles)), marks: Array(slotCount(S)).fill(null), placed: Array(slotCount(S)).fill(null), hint: false, wrong: 0, start: Date.now(), stopped: null, cleared: false, pop: -1, wasArmed: false };
+  $("play").hidden = false; $("result").hidden = true; $("ground").hidden = true; $("msg").textContent = ""; $("diag").hidden = true; $("r-decode").open = false;
   render();
 }
 
@@ -634,11 +805,12 @@ function render() {
   $("g-stage").textContent = "Stage " + (run.stage + 1) + " of " + run.stages.length;
   $("g-title").textContent = S.title;
   $("g-release").textContent = S.release;
-  $("g-feature").textContent = S.feature;
+  $("g-feature").textContent = st.cleared ? "Unlocked: " + S.feature : "";
   $("g-fuel").textContent = fmt(run.total);
   $("g-clock").textContent = clockText();
   $("fc-label").textContent = "Flight computer · target " + S.release.replace("PHP ", "PHP ");
   renderPath();
+  $("g-brief").textContent = S.objective;
   $("legacy").innerHTML = S.legacy.map((l) => '<div class="ln"><span class="lc">' + (hl(l) || " ") + "</span></div>").join("");
   let k = 0;
   const firstEmpty = st.placed.indexOf(null);
@@ -646,7 +818,7 @@ function render() {
     if (!l.includes("@")) return '<div class="ln"><span class="lc">' + (hl(l) || " ") + "</span></div>";
     const i = k++, id = st.placed[i], parts = l.split("@");
     const inner = id
-      ? '<button type="button" class="slot full' + (i === st.pop ? " pop" : "") + '" data-slot="' + i + '" aria-label="Unload module ' + (i + 1) + '">' + hl(S.tiles[id]) + "</button>"
+      ? '<button type="button" class="slot full' + (i === st.pop ? " pop" : "") + (st.marks[i] ? " " + st.marks[i] : "") + '" data-slot="' + i + '" aria-label="Unload module ' + (i + 1) + (st.marks[i] ? ", marked " + MARK[st.marks[i]] : "") + '">' + hl(S.tiles[id]) + (st.marks[i] ? '<span class="mark">' + MARK[st.marks[i]] + "</span>" : "") + "</button>"
       : '<span class="slot empty' + (i === firstEmpty ? " next" : "") + '">AWAITING MODULE ' + (i + 1) + "</span>";
     return '<div class="slotline"><span class="lc">' + hl(parts[0]) + "</span>" + inner + '<span class="lc">' + hl(parts[1] || "") + "</span></div>";
   }).join("");
@@ -665,26 +837,40 @@ function render() {
   st.wasArmed = armed;
 }
 
-function place(id) { if (st.cleared || !isFinite(st.start)) return; const i = st.placed.indexOf(null); if (i < 0) return; st.placed[i] = id; st.pop = i; $("msg").textContent = ""; Sound.load(); render(); }
-function unplace(i) { if (st.cleared || !st.placed[i]) return; st.placed[i] = null; $("msg").textContent = ""; Sound.unload(); render(); }
+function place(id) { if (st.cleared || !isFinite(st.start)) return; const i = st.placed.indexOf(null); if (i < 0) return; st.placed[i] = id; st.marks[i] = null; st.pop = i; $("msg").textContent = ""; Sound.load(); render(); }
+function unplace(i) { if (st.cleared || !st.placed[i]) return; st.placed[i] = null; st.marks[i] = null; $("msg").textContent = ""; Sound.unload(); render(); }
 function unplaceLast() { for (let i = st.placed.length - 1; i >= 0; i--) if (st.placed[i]) return unplace(i); }
-function useHint() { if (st.hint || st.cleared) return; st.hint = true; $("ground-text").innerHTML = esc(run.stages[run.stage].hint); $("ground").hidden = false; Sound.hint(); render(); }
+function useHint() { if (st.hint || st.cleared) return; st.hint = true; $("ground-text").textContent = run.stages[run.stage].hint; $("ground-docs").innerHTML = docLinks(run.stages[run.stage].docs); $("ground").hidden = false; Sound.hint(); render(); }
 
 function launch() {
   if (st.cleared || !isFinite(st.start)) return;
   const S = run.stages[run.stage], p = st.placed;
   if (p.includes(null)) { $("msg").textContent = "Not armed: load every slot before launch."; Sound.click(); return; }
-  let ok, right;
+  let ok, marks, bestFor = () => -1;
+  const good = new Set(S.answers.flat());
   if (S.orderless) {
-    const ans = new Set(S.answers[0]); right = p.filter((x) => ans.has(x)).length; ok = right === ans.size;
+    marks = p.map((x) => (good.has(x) ? "ok" : "bad"));
   } else {
-    right = Math.max(...S.answers.map((a) => a.filter((x, i) => p[i] === x).length));
-    ok = S.answers.some((a) => a.every((x, i) => p[i] === x));
+    const best = S.answers.reduce((b, a) => (a.filter((x, i) => p[i] === x).length > b.filter((x, i) => p[i] === x).length ? a : b));
+    marks = p.map((x, i) => (x === best[i] ? "ok" : good.has(x) ? "mis" : "bad"));
+    bestFor = (x) => best.indexOf(x);
   }
+  ok = marks.every((m) => m === "ok") && (!S.orderless || new Set(p).size === S.answers[0].length);
   const fc = $("fc");
   if (!ok) {
     st.wrong++;
-    $("msg").textContent = "Launch aborted (−10). " + right + " of " + p.length + " modules are in the right place.";
+    st.marks = marks;
+    const right = marks.filter((m) => m === "ok").length;
+    $("msg").textContent = "Launch aborted (−10). " + right + " of " + p.length + " modules check out. Diagnostics below; fix the marked slots and launch again.";
+    $("diag").innerHTML = p.map((x, i) => {
+      const m = marks[i];
+      const text = m === "ok" ? "Good module, right slot."
+        : m === "mis" ? "Good module, wrong slot. It belongs in slot " + (bestFor(x) + 1) + "."
+        : (S.why && S.why[x]) || "This module doesn't belong in the modern version.";
+      return '<li class="' + m + '"><b>SLOT ' + (i + 1) + " · " + MARK[m] + "</b><span><code>" + hl(S.tiles[x]) + '</code><span class="why">' + esc(text) + "</span></span></li>";
+    }).filter((_, i) => marks[i] !== "ok").join("");
+    $("diag").hidden = false;
+    render();
     fc.classList.remove("shake"); void fc.offsetWidth; fc.classList.add("shake");
     Sound.abort();
     return;
@@ -695,7 +881,7 @@ function launch() {
   const flawless = !st.hint && st.wrong === 0;
   const earned = Math.max(25, Math.round((100 + speed - (st.hint ? 20 : 0) - st.wrong * 10) * (flawless ? 1.5 : 1)));
   run.total += earned;
-  run.report.push({ stage: S.title, release: S.release, feature: S.feature, secs, hint: st.hint, wrong: st.wrong, earned, flawless });
+  run.report.push({ stage: S.title, release: S.release, feature: S.feature, docs: S.docs, secs, hint: st.hint, wrong: st.wrong, earned, flawless });
   const rows = [["Stage cleared", "+100"], ["Speed bonus (" + secs + "s)", "+" + speed]];
   if (st.hint) rows.push(["Ground support", "−20"]);
   if (st.wrong) rows.push(["Aborts ×" + st.wrong, "−" + st.wrong * 10]);
@@ -703,7 +889,13 @@ function launch() {
   rows.push(["Fuel earned", fmt(earned)]);
   $("r-bd").innerHTML = rows.map((r, i) => '<div class="bd' + (i === rows.length - 1 ? " total" : "") + '"><span>' + r[0] + '</span><span class="ok">' + r[1] + "</span></div>").join("");
   $("r-title").textContent = "Liftoff · +" + earned + " fuel";
-  $("r-lesson").innerHTML = esc(S.lesson);
+  $("r-concept").textContent = S.concept;
+  $("r-lesson").textContent = S.lesson;
+  $("r-docs").innerHTML = docLinks(S.docs);
+  const dz = decoys(S);
+  $("r-decode").hidden = !dz.length;
+  $("r-decode-list").innerHTML = dz.map((id) => "<li><code>" + hl(S.tiles[id]) + "</code><span>" + esc((S.why && S.why[id]) || "") + "</span></li>").join("");
+  $("diag").hidden = true; st.marks = st.marks.map(() => null);
   $("r-flawless").hidden = !flawless;
   $("next").textContent = run.stage + 1 < run.stages.length ? "NEXT STAGE →" : "COMPLETE MISSION →";
   $("play").hidden = true;
@@ -736,7 +928,7 @@ async function debrief() {
   $("d-flawless").textContent = flawless + " / " + n;
   $("d-time").textContent = fmtTime(secs);
   $("d-table").innerHTML = run.report.map((r, i) =>
-    "<tr><td>" + (i + 1) + " · " + esc(r.stage) + '<span class="rel">' + esc(r.release) + "</span></td><td>" + esc(r.feature) + '</td><td class="num">' + r.secs + "s</td><td>" + (r.hint ? '<span class="warn">yes</span>' : "—") + '</td><td class="num">' + (r.wrong ? '<span class="warn">' + r.wrong + "</span>" : "0") + '</td><td class="num' + (r.flawless ? " ok" : "") + '">' + r.earned + "</td></tr>").join("");
+    "<tr><td>" + (i + 1) + " · " + esc(r.stage) + '<span class="rel">' + esc(r.release) + "</span></td><td>" + esc(r.feature) + '</td><td class="num">' + r.secs + "s</td><td>" + (r.hint ? '<span class="warn">yes</span>' : "—") + '</td><td class="num">' + (r.wrong ? '<span class="warn">' + r.wrong + "</span>" : "0") + '</td><td class="num' + (r.flawless ? " ok" : "") + '">' + r.earned + "</td><td>" + (r.docs && r.docs[0] ? '<a class="doc" href="' + esc(r.docs[0][1]) + '" target="_blank" rel="noopener">' + esc(r.docs[0][0]) + " ↗</a>" : "") + "</td></tr>").join("");
   const entry = { name: run.callsign, score: run.total, mode: run.mode, at: Date.now() };
   const all = await FlightLog.add(entry);
   $("d-place").textContent = "#" + (all.findIndex((e) => e.at === entry.at) + 1);

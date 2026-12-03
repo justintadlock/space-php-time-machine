@@ -1,6 +1,7 @@
-// Database access for the Space's own MySQL (env.DB, D1-style API). Tables are created on first use.
+// Database access for the Space's own MySQL (env.DB, D1-style API). Tables are created on first use, then
+// numbered migrations bring an existing table up to date. Everything here also runs on SQLite (dev/server.mjs).
 
-const SCHEMA = [
+const CREATE = [
   "CREATE TABLE IF NOT EXISTS runs (" +
   " id CHAR(32) PRIMARY KEY," +
   " callsign VARCHAR(16) NOT NULL," +
@@ -16,13 +17,33 @@ const SCHEMA = [
   " created_at BIGINT NOT NULL," +
   " finished_at BIGINT NULL," +
   " INDEX leaderboard_idx (finished_at, total)" +
-  ")"
+  ")",
+  "CREATE TABLE IF NOT EXISTS schema_meta (k VARCHAR(32) PRIMARY KEY, v INT NOT NULL)"
 ];
+
+// Append only. Each runs once; a change that is already there (another isolate got first) is skipped.
+const MIGRATIONS = [
+  "ALTER TABLE runs ADD COLUMN tile_map TEXT NULL",            // this stage's random tile ids → real ids
+  "ALTER TABLE runs ADD COLUMN visitor CHAR(24) NULL",         // salted hash of the visitor's IP, for limits
+  "CREATE INDEX runs_callsign_idx ON runs (callsign, finished_at, total)",
+  "CREATE INDEX runs_visitor_idx ON runs (visitor, created_at)",
+  "CREATE INDEX runs_created_idx ON runs (created_at)"
+];
+const alreadyApplied = (err) => /duplicate|already exists/i.test(String(err && err.message));
 
 let ready = null;
 export function db(env) {
   const DB = env.DB;
-  ready ??= (async () => { for (const sql of SCHEMA) await DB.prepare(sql).run(); })().catch((err) => { ready = null; throw err; });
+  ready ??= (async () => {
+    for (const sql of CREATE) await DB.prepare(sql).run();
+    const row = (await DB.prepare("SELECT v FROM schema_meta WHERE k = 'version'").all()).results[0];
+    let version = row ? Number(row.v) : 0;
+    if (!row) { try { await DB.prepare("INSERT INTO schema_meta (k, v) VALUES ('version', 0)").run(); } catch (e) { if (!alreadyApplied(e)) throw e; } }
+    for (; version < MIGRATIONS.length; version++) {
+      try { await DB.prepare(MIGRATIONS[version]).run(); } catch (e) { if (!alreadyApplied(e)) throw e; }
+      await DB.prepare("UPDATE schema_meta SET v = ? WHERE k = 'version' AND v < ?").bind(version + 1, version + 1).run();
+    }
+  })().catch((err) => { ready = null; throw err; });
   return ready.then(() => DB);
 }
 
@@ -35,4 +56,4 @@ export async function run(DB, sql, ...args) { return DB.prepare(sql).bind(...arg
 
 export const token = (bytes) => [...crypto.getRandomValues(new Uint8Array(bytes))].map((b) => b.toString(16).padStart(2, "0")).join("");
 
-export const json = (data, status = 200) => Response.json(data, { status, headers: { "cache-control": "no-store" } });
+export const json = (data, status = 200, headers = {}) => Response.json(data, { status, headers: { "cache-control": "no-store", ...headers } });

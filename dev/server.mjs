@@ -74,7 +74,9 @@ http.createServer(async (req, res) => {
       if (!handler) { res.writeHead(405); return res.end(); }
       const chunks = []; for await (const c of req) chunks.push(c);
       const body = ["GET", "HEAD"].includes(req.method) ? undefined : Buffer.concat(chunks);
-      const r = await handler(new Request(url, { method: req.method, headers: req.headers, body }), { params: m.params, env: { DB }, ctx: {} });
+      const headers = { ...req.headers };
+      headers["x-forwarded-for"] ??= req.socket.remoteAddress; // like an edge proxy, so visitor limits work locally
+      const r = await handler(new Request(url, { method: req.method, headers, body }), { params: m.params, env: { DB }, ctx: {} });
       res.writeHead(r.status, Object.fromEntries(r.headers));
       return res.end(Buffer.from(await r.arrayBuffer()));
     }

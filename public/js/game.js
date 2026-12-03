@@ -192,7 +192,7 @@ async function debrief() {
   $("d-table").innerHTML = report.map((r, i) =>
     "<tr><td>" + (i + 1) + " · " + esc(r.stage) + '<span class="rel">' + esc(r.release) + "</span></td><td>" + esc(r.feature) + '</td><td class="num">' + r.secs + "s</td><td>" + (r.hint ? '<span class="warn">yes</span>' : "—") + '</td><td class="num">' + (r.wrong ? '<span class="warn">' + r.wrong + "</span>" : "0") + '</td><td class="num' + (r.flawless ? " ok" : "") + '">' + r.earned + "</td></tr>").join("");
   $("d-place").textContent = "#" + res.place;
-  try { renderLog($("log-debrief"), await Api.flightLog(), res.entry.id); }
+  try { renderLog($("log-debrief"), await Api.flightLog(), res.entry.callsign); }
   catch (e) { $("log-debrief").innerHTML = '<span class="empty-log">' + esc(e.message) + "</span>"; }
   show("debrief");
   Sound.complete();
@@ -201,7 +201,7 @@ async function debrief() {
 function renderLog(el, all, mine) {
   if (!all.length) { el.innerHTML = '<span class="empty-log">No crews logged yet. Be the first.</span>'; return; }
   el.innerHTML = all.slice(0, 8).map((e, i) =>
-    '<div class="' + (mine && e.id === mine ? "me" : "") + '"><span><span class="rk">' + (i + 1) + "</span>" + esc(e.name) + (e.mode === "tour" ? ' <span class="chip" style="padding:1px 7px;font-size:10px">TOUR</span>' : "") + '</span><span style="color:var(--orange)">' + fmt(e.score) + "</span></div>").join("");
+    '<div class="' + (mine && e.name === mine ? "me" : "") + '"><span><span class="rk">' + (i + 1) + "</span>" + esc(e.name) + (e.mode === "tour" ? ' <span class="chip" style="padding:1px 7px;font-size:10px">TOUR</span>' : "") + '</span><span style="color:var(--orange)">' + fmt(e.score) + "</span></div>").join("");
 }
 
 function countdown(done) {
