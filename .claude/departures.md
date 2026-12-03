@@ -1,33 +1,37 @@
 # Departures from the reference game
 
-`.claude/reference/game.html` is the design source: a single-file prototype that Justin keeps updating.
+`.claude/reference/php-time-machine/` is the design source: Justin's prototype (`index.html`, a single-file
+game) plus its icons, manifest and social image. He keeps replacing it.
 The shipped game in `public/` is built from it, but departs from it on purpose in the ways listed here.
-When a new `reference/game.html` arrives, port its changes into `public/` **without undoing anything below**, then
+When a new version arrives, port its changes into `public/` **without undoing anything below**, then
 update this file.
 
-Last synced reference: `.claude/reference/game.html` (sha256 `ebcdd002ae0f0082â€¦`), 2026-12-03.
+Last synced reference: `.claude/reference/php-time-machine/index.html` (sha256 `32000b8dc78c7ba0â€¦`) and its assets, 2026-12-03.
 
-## How to sync a new game.html
+## How to sync a new version
 
-1. If the new file was dropped at the repo root as `reference/game.html`, diff it against
-   `.claude/reference/game.html` (the last synced copy). If it replaced the reference in place,
-   diff against `git show HEAD:.claude/reference/game.html`.
+1. Diff the new `index.html` against the last synced one: the working copy against
+   `git show HEAD:.claude/reference/php-time-machine/index.html` (or an earlier commit if Justin already
+   committed the new one; the hash above says which version was synced). Compare the asset files too.
 2. Map each change to its home in `public/` (table below) and port it. Anything touching stages,
    scoring, timing, hints, the flight log or the game flow must go through the server, never back into
    the browser.
-3. Move the new file to `.claude/reference/game.html`, update the hash and date above, and add or
+3. Copy changed assets into `public/` (same names, site root). Update the hash and date above, and add or
    adjust any departures below.
 4. Test with `node dev/server.mjs` (restart after editing `public/functions/_lib/`), playing the game in
    a browser and probing the API. Leave changes uncommitted for Justin to review.
 
 ## Where the reference's pieces live
 
-| In game.html | In the project |
+| In the reference | In the project |
 | --- | --- |
 | `<style>` | `public/css/style.css` |
-| Markup inside `<body>` | `public/index.html` |
+| `<head>` tags and markup inside `<body>` | `public/index.html` |
+| Icons, `site.webmanifest`, `og-image.png` | `public/` root, unchanged |
 | `ERAS`, `STAGES` (answers, hints, lessons) | `public/functions/_lib/stages.js` (server only) |
-| Scoring maths in `launch()` | `public/functions/_lib/scoring.js` (`stageScore`, `check`) |
+| `META`, `OBJECTIVES` (concepts, why each faulty tile fails, php.net docs, objectives) | appended to `public/functions/_lib/stages.js`, verbatim (server only) |
+| Judging in `launch()` (marks: ok / mis / bad, `bestFor`) | `public/functions/_lib/scoring.js` (`judge`) |
+| Scoring maths in `launch()` | `public/functions/_lib/scoring.js` (`stageScore`) |
 | `FlightLog` | `public/functions/api/flight-log.js` + `runs` table; browser side in `public/js/api.js` |
 | `Sound` | `public/js/sound.js` |
 | `KW`, `TYPES`, `RX`, `esc`, `hl` | `public/js/highlight.js` |
@@ -42,8 +46,16 @@ Last synced reference: `.claude/reference/game.html` (sha256 `ebcdd002ae0f0082â€
 ### Server-owned game (no fake scores)
 - **D2. Stage data is server-only.** `STAGES`/`ERAS` live in `public/functions/_lib/stages.js`, bundled into
   the Function and never served. The browser gets stage titles up front and each puzzle (legacy code,
-  build lines, tiles) only when that stage starts. Hints come from `POST /api/runs/:id/hint`; lessons
-  arrive with a correct launch. The browser never holds answers.
+  build lines, tiles, objective) only when that stage starts. The teaching content is released at the
+  same moments the reference shows it, by the server:
+  - feature name: hidden while playing, sent with a correct launch (the reference also hides it until
+    "Unlocked"); stage lists from `POST /api/runs` carry only title, release and era;
+  - hint and its php.net links: from `POST /api/runs/:id/hint`;
+  - abort diagnostics: a wrong launch returns `marks` per slot and `diag` (why each faulty module fails,
+    or which slot a misplaced one belongs in), computed by `judge()`;
+  - concept, lesson, php.net links, and the faulty modules with why they fail: with a correct launch;
+  - debrief "Learn more" links: in the server's stage report (`docs`).
+  The browser never holds answers.
 - **D3. The server runs every mission.** `POST /api/runs` picks the stages (standard: one random stage per
   era; tour: all) and stores the run in MySQL (`runs` table, `public/functions/_lib/db.js`). The browser
   has no `newRun` stage picking of its own.
@@ -51,8 +63,9 @@ Last synced reference: `.claude/reference/game.html` (sha256 `ebcdd002ae0f0082â€
   puzzle; the on-screen mission clock is display only. On a new mission the puzzle is fetched after the
   3-2-1 countdown, so the board shows "receiving telemetryâ€¦" during it.
 - **D5. The server judges launches and scores.** The browser sends only `placed` tile ids; the server
-  validates them, checks the answer, counts aborts and hints, and computes fuel with the reference's
-  formula. Any change to scoring in game.html must be made in `scoring.js`.
+  validates them, judges them with the reference's `launch()` logic (checked identical on every possible
+  arrangement of every stage), counts aborts and hints, and computes fuel with the reference's
+  formula. Any change to scoring in the reference must be made in `scoring.js`.
 - **D6. Launch window.** A launch sooner than `minLaunchMs(slots)` = 1.5 s + 0.7 s per slot after the
   puzzle arrived is refused with 425 before the answer is checked. Not counted as an abort. Not in the
   reference.
@@ -79,6 +92,13 @@ Last synced reference: `.claude/reference/game.html` (sha256 `ebcdd002ae0f0082â€
   browser still uppercases and trims as the reference does.
   The blocked words are stored only as fingerprints (hashes), never spelled out; add one with
   `node dev/blocklist.mjs <word>` and test names with `node dev/blocklist.mjs --check "<name>"`.
+
+### Site metadata
+- **D14. Social and canonical URLs are absolute.** `og:image` and `twitter:image` point at
+  `https://php-time-machine.space.fast/og-image.png`, and `og:url` plus `<link rel="canonical">` at the live
+  site, as the reference's own comment asks. Setting `og:image` also stops Spacefast injecting its automatic
+  screenshot. If the domain changes, update these four. Added `twitter:image:alt` (same text as
+  `og:image:alt`). Dropped `<link rel="artifact-thumbnail">`, which only matters for Claude artifacts.
 
 ### Game flow changes in `game.js` that follow from the above
 - `begin`, `newRun`, `useHint`, `launch`, `debrief` are async and call `public/js/api.js`.

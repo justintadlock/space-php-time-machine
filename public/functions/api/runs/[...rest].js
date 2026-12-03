@@ -1,24 +1,27 @@
 // Mission runs. The server picks the stages, hands out each puzzle, times it, checks every launch
 // and keeps the score. The browser never sends a score.
 //
-//   POST /api/runs                 { callsign, mode }  → { id, callsign, mode, stages: [{ title, release, feature, era }] }
+//   POST /api/runs                 { callsign, mode }  → { id, callsign, mode, stages: [{ title, release, era }] }
 //                                                        400 for a callsign that isn't allowed, 429 over the start limits
-//   POST /api/runs/:id/stage                            → puzzle for the current stage; starts its clock
-//   POST /api/runs/:id/hint                             → { hint }  (costs 20 fuel on this stage)
-//   POST /api/runs/:id/launch      { placed: [tileId] } → { ok: false, right } or the stage result
+//   POST /api/runs/:id/stage                            → puzzle + objective for the current stage; starts its clock
+//   POST /api/runs/:id/hint                             → { hint, docs }  (costs 20 fuel on this stage)
+//   POST /api/runs/:id/launch      { placed: [tileId] } → { ok: false, right, marks, diag } or the stage result
+//                                                        (feature, concept, lesson, docs, decoys and why they fail)
 //                                                        425 if sooner than a person could play (see minLaunchMs)
 //
 // Tile ids are random per run and stage, so knowing "stage 1 is s, r" doesn't help a script.
 import { ERAS, STAGES } from "../../_lib/stages.js";
 import { db, first, run, token, json } from "../../_lib/db.js";
-import { check, stageScore, minLaunchMs } from "../../_lib/scoring.js";
+import { judge, stageScore, minLaunchMs } from "../../_lib/scoring.js";
 import { cleanCallsign } from "../../_lib/callsign.js";
 import { visitorId, checkStartLimit } from "../../_lib/limits.js";
 
 const MODES = new Set(["standard", "tour"]);
 const DAY = 24 * 60 * 60 * 1000;
 const slotCount = (S) => S.build.filter((l) => l.includes("@")).length;
-const meta = (S) => ({ title: S.title, release: S.release, feature: S.feature, era: S.era });
+// The feature name is part of the answer, so it's only revealed once the stage is cleared.
+const meta = (S) => ({ title: S.title, release: S.release, era: S.era });
+const decoys = (S) => Object.keys(S.tiles).filter((id) => !S.answers.some((a) => a.includes(id)));
 
 export async function POST(request, { env, params }) {
   const parts = String(params.splat ?? params.rest ?? "").split("/").filter(Boolean);
@@ -79,13 +82,14 @@ async function startStage(DB, r, S) {
     map = JSON.parse(now.tile_map);
   }
   const tiles = Object.fromEntries(Object.entries(map).map(([rand, real]) => [rand, S.tiles[real]]));
-  return json({ index: r.stage_index, ...meta(S), legacy: S.legacy, build: S.build, tiles, hinted: r.hint, hint: r.hint ? S.hint : null });
+  return json({ index: r.stage_index, ...meta(S), objective: S.objective, legacy: S.legacy, build: S.build, tiles,
+    hinted: r.hint, hint: r.hint ? S.hint : null, docs: r.hint ? S.docs : null });
 }
 
 async function hint(DB, r, S) {
   if (r.stage_started_at == null) return json({ error: "Start the stage first." }, 409);
   await run(DB, "UPDATE runs SET hint = 1 WHERE id = ? AND stage_index = ?", r.id, r.stage_index);
-  return json({ hint: S.hint });
+  return json({ hint: S.hint, docs: S.docs });
 }
 
 async function launch(DB, r, S, ids, request) {
@@ -108,10 +112,16 @@ async function launch(DB, r, S, ids, request) {
     return json({ error: "Launch window not open yet. Check your modules and try again in " + wait + "s.", retryAfter: wait }, 425);
   }
 
-  const { ok, right } = check(S, placed.map((x) => map[x]));
+  const real = placed.map((x) => map[x]);
+  const { ok, right, marks, belongs } = judge(S, real);
   if (!ok) {
     await run(DB, "UPDATE runs SET wrong = wrong + 1 WHERE id = ? AND stage_index = ?", r.id, r.stage_index);
-    return json({ ok: false, right, slots });
+    // Diagnostics for the slots that failed: what's wrong with each, as the reference game shows them.
+    const diag = real.map((x, i) => ({ slot: i, mark: marks[i], tile: placed[i],
+      why: marks[i] === "mis" ? "Good module, wrong slot. It belongs in slot " + (belongs[i] + 1) + "."
+        : marks[i] === "bad" ? (S.why && S.why[x]) || "This module doesn't belong in the modern version." : "Good module, right slot." }))
+      .filter((d) => d.mark !== "ok");
+    return json({ ok: false, right, slots, marks, diag });
   }
 
   const now = Date.now();
@@ -119,7 +129,7 @@ async function launch(DB, r, S, ids, request) {
   const hinted = r.hint, wrong = r.wrong;
   const { speed, flawless, earned } = stageScore({ secs, hint: hinted, wrong });
   const report = JSON.parse(r.report);
-  report.push({ stage: S.title, release: S.release, feature: S.feature, secs, hint: hinted, wrong, earned, flawless });
+  report.push({ stage: S.title, release: S.release, feature: S.feature, docs: S.docs, secs, hint: hinted, wrong, earned, flawless });
   const total = r.total + earned;
   const next = r.stage_index + 1;
   const done = next >= ids.length;
@@ -132,7 +142,9 @@ async function launch(DB, r, S, ids, request) {
   const after = await first(DB, "SELECT nonce FROM runs WHERE id = ?", r.id);
   if (after?.nonce !== nonce) return json({ error: "This stage was already launched." }, 409);
 
-  const result = { ok: true, secs, speed, hint: hinted, wrong, earned, flawless, lesson: S.lesson, total, done };
+  const result = { ok: true, secs, speed, hint: hinted, wrong, earned, flawless, total, done,
+    feature: S.feature, concept: S.concept, lesson: S.lesson, docs: S.docs,
+    decoys: decoys(S).map((id) => ({ text: S.tiles[id], why: (S.why && S.why[id]) || "" })) };
   if (done) {
     // The leaderboard shows each callsign's best run. Place = other callsigns whose best beats this run, + 1.
     const ahead = await first(DB,

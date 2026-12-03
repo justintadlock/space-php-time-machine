@@ -13,14 +13,20 @@ export function stageScore({ secs, hint, wrong }) {
   return { speed, flawless, earned };
 }
 
-// Does the placed list of tile ids solve the stage? Returns how many slots are right as well.
-export function check(stage, placed) {
+// Judge a launch, as the reference game's launch() does. placed = real tile ids, one per slot.
+// marks[i]: "ok" (right module, right slot), "mis" (right module, wrong slot), "bad" (faulty module).
+// belongs[i]: for a "mis" module, the 0-based slot it belongs in; otherwise -1.
+export function judge(stage, placed) {
+  const good = new Set(stage.answers.flat());
+  let marks, belongs = placed.map(() => -1);
   if (stage.orderless) {
-    const ans = new Set(stage.answers[0]);
-    const right = new Set(placed.filter((x) => ans.has(x))).size;
-    return { ok: right === ans.size && placed.length === ans.size, right };
+    marks = placed.map((x) => (good.has(x) ? "ok" : "bad"));
+  } else {
+    const hits = (a) => a.filter((x, i) => placed[i] === x).length;
+    const best = stage.answers.reduce((b, a) => (hits(a) > hits(b) ? a : b));
+    marks = placed.map((x, i) => (x === best[i] ? "ok" : good.has(x) ? "mis" : "bad"));
+    belongs = placed.map((x, i) => (marks[i] === "mis" ? best.indexOf(x) : -1));
   }
-  const right = Math.max(...stage.answers.map((a) => a.filter((x, i) => placed[i] === x).length));
-  const ok = stage.answers.some((a) => a.length === placed.length && a.every((x, i) => placed[i] === x));
-  return { ok, right };
+  const ok = marks.every((m) => m === "ok") && (!stage.orderless || new Set(placed).size === stage.answers[0].length);
+  return { ok, marks, belongs, right: marks.filter((m) => m === "ok").length };
 }

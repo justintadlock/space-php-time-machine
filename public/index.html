@@ -4,6 +4,29 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PHP Time Machine: Mission Control</title>
+<meta name="description" content="A launch-console game for PHP developers: rebuild 2014-era code with modern PHP features, from 7.0 to 8.6. 24 stages, hints, and links to the PHP manual.">
+<meta name="theme-color" content="#202224">
+<link rel="icon" href="favicon.ico" sizes="32x32">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="site.webmanifest">
+<link rel="canonical" href="https://php-time-machine.space.fast/">
+<!-- Social cards: full URLs on the live domain, since most sites ignore relative image paths. Setting
+     og:image also stops Spacefast from injecting its automatic screenshot. -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PHP Time Machine">
+<meta property="og:url" content="https://php-time-machine.space.fast/">
+<meta property="og:title" content="PHP Time Machine: Mission Control">
+<meta property="og:description" content="Rebuild 2014-era PHP with the modern features each release added. 24 stages from PHP 7.0 to 8.6.">
+<meta property="og:image" content="https://php-time-machine.space.fast/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A rocket labeled PHP 8.6 on a launch pad at night, beside the words: Fly legacy PHP to 8.6.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="PHP Time Machine: Mission Control">
+<meta name="twitter:description" content="Rebuild 2014-era PHP with the modern features each release added. 24 stages from PHP 7.0 to 8.6.">
+<meta name="twitter:image" content="https://php-time-machine.space.fast/og-image.png">
+<meta name="twitter:image:alt" content="A rocket labeled PHP 8.6 on a launch pad at night, beside the words: Fly legacy PHP to 8.6.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;700&family=IBM+Plex+Mono:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
@@ -78,6 +101,10 @@
 <ol class="path" id="path"></ol>
 <div class="path-cap"><span id="path-left"></span><span id="path-right"></span></div>
 </nav>
+<section class="learn" aria-label="Your objective">
+<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#FFB15C" stroke-width="1.8" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5"/><path d="M8 7h7M8 11h5"/></svg>
+<div><span class="lab" style="color:var(--amber)">Your objective</span><p id="g-brief" style="margin-bottom:0"></p></div>
+</section>
 <div class="row">
 <section class="code tele" aria-label="Legacy code from 2014">
 <div class="codehead"><span class="lab">Telemetry · received 2014</span><span class="stamp" id="t-stamp">LEGACY</span></div>
@@ -93,7 +120,8 @@
 <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><span class="lab">Module bay</span><span class="keys">Some modules are faulty</span></div>
 <div class="tiles" id="tiles"></div>
 <div class="msg" id="msg" role="status" aria-live="polite"></div>
-<div class="ground" id="ground" hidden><b>GROUND</b><span id="ground-text"></span></div>
+<ul class="diag" id="diag" hidden aria-label="Launch diagnostics"></ul>
+<div class="ground" id="ground" hidden><b>GROUND</b><div style="display:flex;flex-direction:column;gap:10px"><span id="ground-text"></span><div class="docs" id="ground-docs"></div></div></div>
 </section>
 <section class="panel side" aria-label="Launch controls">
 <div class="status" id="status"><i></i><span id="status-text">Awaiting modules</span></div>
@@ -108,7 +136,10 @@
 <div style="flex:999 1 460px;display:flex;flex-direction:column;gap:10px">
 <span class="lab" style="color:#8FDDB2">Debrief</span>
 <h2 id="r-title">LIFTOFF</h2>
+<p id="r-concept" style="font-weight:600"></p>
 <p id="r-lesson"></p>
+<div class="docs" id="r-docs"></div>
+<details class="decode" id="r-decode"><summary>WHY THE FAULTY MODULES FAILED</summary><ul id="r-decode-list"></ul></details>
 </div>
 <div style="flex:1 1 260px;display:flex;flex-direction:column;gap:6px">
 <div id="r-bd"></div>
@@ -139,7 +170,7 @@
 <div class="row">
 <section class="panel" style="flex:999 1 560px">
 <span class="lab">Stage report</span>
-<div class="scroll" style="margin-top:8px"><table><thead><tr><th>Stage</th><th>Feature</th><th class="num">Time</th><th>Hint</th><th class="num">Aborts</th><th class="num">Fuel</th></tr></thead><tbody id="d-table"></tbody></table></div>
+<div class="scroll" style="margin-top:8px"><table><thead><tr><th>Stage</th><th>Feature</th><th class="num">Time</th><th>Hint</th><th class="num">Aborts</th><th class="num">Fuel</th><th>Learn more</th></tr></thead><tbody id="d-table"></tbody></table></div>
 </section>
 <section class="panel" style="flex:1 1 300px">
 <span class="lab">Flight log · top crews</span>

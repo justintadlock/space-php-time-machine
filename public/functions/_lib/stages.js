@@ -179,3 +179,135 @@ export const STAGES = [
     hint: "The ? stands in for each title. Which argument of str_contains() is the haystack?",
     lesson: "str_contains(?, 'PHP') (8.6) builds the one-argument closure for you: no function keyword, no return, no variable name to invent." }
 ];
+
+// ---------- Teaching content, keyed by stage title ----------
+// concept: what the feature is (shown after the stage is cleared).
+// objective: what to do, without giving away syntax (shown while playing; see OBJECTIVES below).
+// why: for each faulty tile id, why it's wrong (shown after an abort and in the debrief).
+// docs: [label, php.net URL] pairs.
+const PHP = "https://www.php.net/manual/en/";
+const META = {
+  "NULL & TYPES": {
+    concept: "Type declarations let PHP check what goes in and out of a function. A leading ? makes a type nullable, and ?? supplies a fallback when a value is null or missing.",
+    why: { x: "string? isn't valid PHP. A nullable type puts the ? in front: ?string.", y: "?? binds more loosely than the dot, so this reads ('Hello, ' . $name) ?? 'friend' and the fallback never kicks in. Wrap the ?? part in parentheses." },
+    docs: [["Type declarations", PHP + "language.types.declarations.php"], ["Null coalescing ??", PHP + "language.operators.comparison.php"]] },
+  "SPACESHIP": {
+    concept: "A sort callback must return a negative number, zero or a positive number. The spaceship operator <=> produces exactly that in one step.",
+    why: { b: "<> means 'not equal'. It returns true or false, not -1, 0 or 1, so usort() can't tell which ship is faster.", c: ">=< isn't a PHP operator. The spaceship is <=>." },
+    docs: [["Comparison operators", PHP + "language.operators.comparison.php"], ["usort()", PHP + "function.usort.php"]] },
+  "ARROW FUNCTIONS": {
+    concept: "Arrow functions are short closures for a single expression. They capture variables from the surrounding scope automatically, by value.",
+    why: { b: "Arrow functions don't take a use() clause; they capture $taxRate on their own. Adding use() is a parse error.", c: "An arrow function's body is one expression. Braces and return aren't allowed; that's what function () {} is for." },
+    docs: [["Arrow functions", PHP + "functions.arrow.php"], ["array_map()", PHP + "function.array-map.php"]] },
+  "TYPED CARGO HOLD": {
+    concept: "Since 7.4, properties can declare types that PHP enforces at runtime, and ??= assigns a value only when the left side is null or not set.",
+    why: { x: "PHP puts the property type before the name. A colon after the name is TypeScript style.", y: "?= isn't an operator. Null coalescing assignment is ??=." },
+    docs: [["Typed properties", PHP + "language.oop5.properties.php"], ["Assignment operators", PHP + "language.operators.assignment.php"]] },
+  "MATCH POINT": {
+    concept: "match is an expression: it returns a value, compares with strict ===, needs no break, and throws UnhandledMatchError if no arm matches.",
+    why: { d: "match arms don't use case, and they end with a comma, not a semicolon.", e: "A match arm uses =>. The colon belongs to switch." },
+    docs: [["match", PHP + "control-structures.match.php"]] },
+  "NULLSAFE DOCKING": {
+    concept: "The nullsafe operator ?-> short-circuits a chain: if the left side is null, the whole chain evaluates to null instead of throwing.",
+    why: { b: "The question mark goes before the arrow: ?->, not ->?.", c: "Only $user is guarded. If getAddress() returns null, ->getCountry() still throws. Every link that can be null needs its own ?->." },
+    docs: [["Nullsafe operator", PHP + "language.oop5.basic.php#language.oop5.basic.nullsafe"]] },
+  "NAMED COORDINATES": {
+    concept: "str_contains() asks 'is this substring in here?' directly. Named arguments pass a value by parameter name, so a bare true explains itself.",
+    why: { c: "Arguments are reversed. str_contains() takes the haystack first, so this asks whether 'PHP' contains your title.", d: "The parameter is called $preserve_keys. A named argument must match the real name exactly, or PHP throws an Error.", e: "Positional arguments can't follow a named one. Pass 0, 3 first, then preserve_keys: true." },
+    docs: [["str_contains()", PHP + "function.str-contains.php"], ["Named arguments", PHP + "functions.arguments.php#functions.named-arguments"]] },
+  "ENUM ORBIT": {
+    concept: "Enums define a closed set of values as a real type. A backed enum gives each case a string or int you can store and load with from() and tryFrom().",
+    why: { x: "Enums don't extend anything. The backing type goes after a colon: enum Status: string.", y: "Enum values are cases, not constants. An enum can hold constants, but they aren't its values." },
+    docs: [["Enumerations", PHP + "language.enumerations.php"], ["Backed enums", PHP + "language.enumerations.backed.php"]] },
+  "FIRST-CLASS CREW": {
+    concept: "Writing ... inside a call's parentheses, like strlen(...), turns any function or method into a Closure. No callable strings or arrays needed.",
+    why: { c: "$this->formatName without parentheses reads a property called formatName, not the method.", d: "strlen() with empty parentheses calls strlen right now, with no argument, which is an error. You want strlen(...)." },
+    docs: [["First-class callable syntax", PHP + "functions.first_class_callable_syntax.php"]] },
+  "READONLY CARGO": {
+    concept: "Constructor promotion declares and assigns properties straight from the constructor's parameters. A readonly class makes every property write-once.",
+    why: { c: "The modifier comes first: readonly class Point.", u: "Readonly properties must be typed, and every property of a readonly class is readonly. public $x has no type." },
+    docs: [["Constructor promotion", PHP + "language.oop5.decon.php#language.oop5.decon.constructor.promotion"], ["Readonly properties", PHP + "language.oop5.properties.php#language.oop5.properties.readonly-properties"]] },
+  "DICE IN ZERO-G": {
+    concept: "The Random extension puts randomness in objects: an engine holds the seed and state, and a Randomizer turns it into ints, floats, shuffles and picks.",
+    why: { c: "Randomizer takes an engine object, not a seed. The seed goes to the engine: new Mt19937(42).", d: "Randomizer has no rand() method. For an integer in a range, use getInt()." },
+    docs: [["Random\\Randomizer", PHP + "class.random-randomizer.php"], ["Mt19937 engine", PHP + "class.random-engine-mt19937.php"]] },
+  "CONSTANT VELOCITY": {
+    concept: "Class, interface and enum constants can declare a type, so child classes and implementations can't quietly change it.",
+    why: { b: "Constants don't take a colon type like return types do. The type goes after const.", c: "The keyword comes first: const string, not string const." },
+    docs: [["Class constants", PHP + "language.oop5.constants.php"]] },
+  "SIGNAL CHECK": {
+    concept: "json_validate() checks whether a string is valid JSON without decoding it, so it never spends memory building arrays or objects.",
+    why: { b: "The JSON text null is valid, but json_decode() returns null for it, so this calls valid JSON invalid.", c: "There's no json_is_valid(). The function is json_validate()." },
+    docs: [["json_validate()", PHP + "function.json-validate.php"]] },
+  "OVERRIDE PROTOCOL": {
+    concept: "Mark a method #[\\Override] and PHP checks at compile time that a parent class or interface really declares it. Upstream renames become errors, not silent bugs.",
+    why: { b: "@override is a docblock-style annotation. PHP attributes are written #[ ].", c: "The attribute is \\Override, singular. PHP doesn't validate unknown attribute names, so a typo does nothing at all." },
+    docs: [["#[\\Override]", PHP + "class.override.php"], ["Attributes", PHP + "language.attributes.overview.php"]] },
+  "HOOKED": {
+    concept: "Property hooks attach get and set behavior to the property itself. The short form set => expression stores the expression's result.",
+    why: { g: "A get hook has no $value; that variable only exists in set. This would also run ucfirst() on every read instead of once on write.", f: "Hooks aren't methods. Inside the property's braces you write set => ..., with no function keyword." },
+    docs: [["Property hooks", PHP + "language.oop5.property-hooks.php"]] },
+  "SEARCH AND RESCUE": {
+    concept: "array_find() returns the first element your callback accepts, or null if none do. Its siblings array_find_key(), array_any() and array_all() arrived with it.",
+    why: { b: "array_filter() returns an array of every match, not a single user.", c: "array_search() looks for a value, not a callback, and takes the needle first." },
+    docs: [["array_find()", PHP + "function.array-find.php"]] },
+  "LOOK, DON'T TOUCH": {
+    concept: "Asymmetric visibility gives a property separate read and write visibility: anyone can read it, only the class can change it.",
+    why: { b: "Read visibility comes first, then the narrower (set) visibility. There's no (get) modifier.", c: "readonly(set) doesn't exist. readonly means write-once; private(set) means only this class writes." },
+    docs: [["Asymmetric visibility", PHP + "language.oop5.visibility.php"]] },
+  "NO PARENS NEEDED": {
+    concept: "Since 8.4 you can call methods or read properties on a new object directly, without wrapping new Rocket() in another pair of parentheses.",
+    why: { b: "The constructor's own () are still required. Without them PHP can't tell where the class name ends.", c: "new (...) creates a class whose name comes from an expression. (Rocket) is a constant lookup, not the class." },
+    docs: [["What's new in PHP 8.4", PHP + "migration84.new-features.php"]] },
+  "PIPE DREAM": {
+    concept: "The pipe operator |> passes the value on its left into the callable on its right, so a chain of calls reads in the order it runs.",
+    why: { b: "trim without (...) is read as a constant, not a callable. Each step needs to be a callable like trim(...).", c: "The value has to come first; the pipe flows left to right into each callable." },
+    docs: [["Pipe operator", PHP + "language.operators.functional.php"]] },
+  "FIRST AND LAST": {
+    concept: "array_first() and array_last() return the first and last values without moving the array's internal pointer, and null for an empty array.",
+    why: { c: "$items[0] only works when the array has a key 0. Filtered and associative arrays often don't.", d: "array_key_last() returns the last key, not the last value." },
+    docs: [["array_first()", PHP + "function.array-first.php"], ["array_last()", PHP + "function.array-last.php"]] },
+  "THE PIPELINE": {
+    concept: "Pipes need one-argument callables. Partial function application makes them: a ? placeholder leaves one argument open and returns a closure.",
+    why: { e: "There's no str_slug() in PHP; helpers like that live in frameworks.", f: "ucwords() capitalizes words, and a slug should be lowercase." },
+    docs: [["Pipe operator", PHP + "language.operators.functional.php"], ["Partial function application", PHP + "functions.partial-application.php"]] },
+  "SAFE LANDING": {
+    concept: "clamp() limits a value to a range: it returns the value if it fits, otherwise the nearest bound. It throws a ValueError if min is greater than max.",
+    why: { b: "The value comes first: clamp($value, $min, $max). This version throws a ValueError whenever $volume is below 100.", c: "clamp(0, 100) runs immediately with only two arguments. To pipe into it, leave a hole: clamp(?, 0, 100)." },
+    docs: [["clamp()", PHP + "function.clamp.php"]] },
+  "DEFAULT ORBIT": {
+    concept: "As of 8.6 a readonly property can declare a default value. The default counts as its one initialization, so nothing can assign it again.",
+    why: { b: "=> isn't assignment. A default value uses =.", c: "Constants don't have a $ name, and a constant can't satisfy an interface's property." },
+    docs: [["Readonly properties", PHP + "language.oop5.properties.php#language.oop5.properties.readonly-properties"]] },
+  "PARTIAL ECLIPSE": {
+    concept: "Call a function with ? in place of an argument you don't have yet, and you get back a closure that takes it. Perfect for callbacks.",
+    why: { b: "Arguments are swapped. This keeps titles that 'PHP' contains, instead of titles that contain 'PHP'.", c: "$title doesn't exist here. The ? placeholder stands in for each element." },
+    docs: [["Partial function application", PHP + "functions.partial-application.php"], ["str_contains()", PHP + "function.str-contains.php"]] }
+};
+const OBJECTIVES = {
+  "NULL & TYPES": "Make greet() declare what it accepts and returns, including that $name might be missing, and replace the isset() ternary with a shorter fallback.",
+  "SPACESHIP": "This callback spends five lines deciding which ship is faster. PHP 7.0 added one operator built for exactly this kind of comparison.",
+  "ARROW FUNCTIONS": "Shrink the tax callback to one line with the shorter closure syntax from PHP 7.4.",
+  "TYPED CARGO HOLD": "Swap the @var docblock for a type PHP actually enforces, and collapse the 'set it if it's missing' check into one statement.",
+  "MATCH POINT": "Turn this switch into a single expression that assigns $label directly.",
+  "NULLSAFE DOCKING": "Fetch the user's country in one line, with no nested null checks, and still end up with null if something along the way is missing.",
+  "NAMED COORDINATES": "Replace the strpos() !== false check with a function that says what it means, and make that mysterious true argument explain itself.",
+  "ENUM ORBIT": "Turn this bag of string constants into a real type that only allows these two statuses.",
+  "FIRST-CLASS CREW": "Stop passing functions around as strings and arrays. PHP 8.1 can turn a function or method into a closure directly.",
+  "READONLY CARGO": "Cut the boilerplate: declare and assign the coordinates in the constructor itself, and make the whole object immutable.",
+  "DICE IN ZERO-G": "Roll a seeded die without touching global random state, using the object-based random API from PHP 8.2.",
+  "CONSTANT VELOCITY": "Lock VERSION down so every class implementing this interface has to keep it a string.",
+  "SIGNAL CHECK": "Check whether $payload is valid JSON without decoding it.",
+  "OVERRIDE PROTOCOL": "That comment promises launch() overrides a parent method, but nothing checks it. Make PHP enforce the promise.",
+  "HOOKED": "Delete the getter and setter, and move the capitalize-on-write rule onto the property itself.",
+  "SEARCH AND RESCUE": "Find the first admin without writing a loop.",
+  "LOOK, DON'T TOUCH": "Let anyone read the order total, but only the Order class change it, without writing a getter.",
+  "NO PARENS NEEDED": "Call name() on a brand-new Rocket without the extra wrapping parentheses.",
+  "PIPE DREAM": "Rewrite the nested calls so they read in the order they run.",
+  "FIRST AND LAST": "Grab the first and last values without reset() and end(), which move the array's internal pointer.",
+  "THE PIPELINE": "Turn the four reassignments into one chain where each step feeds the next, including the steps that need extra arguments.",
+  "SAFE LANDING": "Keep $volume between 0 and 100 with one purpose-built function instead of the max(min()) sandwich.",
+  "DEFAULT ORBIT": "Drop the constructor and give $maxRetries its fixed value right where it's declared.",
+  "PARTIAL ECLIPSE": "Replace the throwaway closure with a callback built straight from str_contains()."
+};
+STAGES.forEach((s) => Object.assign(s, META[s.title] || { concept: "", why: {}, docs: [] }, { objective: OBJECTIVES[s.title] || "" }));

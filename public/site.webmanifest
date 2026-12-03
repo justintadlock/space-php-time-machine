@@ -1,0 +1,14 @@
+{
+  "name": "PHP Time Machine: Mission Control",
+  "short_name": "PHP Time Machine",
+  "description": "Rebuild 2014-era PHP with modern features, from PHP 7.0 to 8.6.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#202224",
+  "theme_color": "#202224",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

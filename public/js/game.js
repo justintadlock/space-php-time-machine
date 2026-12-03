@@ -13,6 +13,9 @@ const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) {
 const fmt = (n) => Number(n).toLocaleString("en-US");
 const fmtTime = (s) => (s >= 60 ? Math.floor(s / 60) + "m " : "") + (s % 60) + "s";
 
+const MARK = { ok: "GOOD", mis: "WRONG SLOT", bad: "FAULTY" };
+const docLinks = (docs) => (docs || []).map((d) => '<a class="doc" href="' + esc(d[1]) + '" target="_blank" rel="noopener">' + esc(d[0]) + ' <small>php.net ↗</small></a>').join("");
+
 function show(id) { for (const s of document.querySelectorAll(".screen")) s.hidden = s.id !== id; window.scrollTo(0, 0); }
 
 async function newRun(callsign, mode) {
@@ -22,8 +25,8 @@ async function newRun(callsign, mode) {
 // Show the stage header; the puzzle itself arrives from loadStage(), which also starts the server's clock.
 function startStage(i) {
   run.stage = i;
-  st = { tray: [], placed: [], hint: false, wrong: 0, start: Infinity, stopped: null, cleared: false, pop: -1, wasArmed: false, busy: false, loading: true, failed: false };
-  $("play").hidden = false; $("result").hidden = true; $("ground").hidden = true; $("msg").textContent = "";
+  st = { tray: [], placed: [], marks: [], hint: false, wrong: 0, start: Infinity, stopped: null, cleared: false, pop: -1, wasArmed: false, busy: false, loading: true, failed: false };
+  $("play").hidden = false; $("result").hidden = true; $("ground").hidden = true; $("msg").textContent = ""; $("diag").hidden = true; $("r-decode").open = false;
   render();
 }
 async function loadStage() {
@@ -35,7 +38,8 @@ async function loadStage() {
     run.stages[i] = { ...run.stages[i], ...P };
     st.tray = shuffle(Object.keys(P.tiles));
     st.placed = Array(slotCount(P)).fill(null);
-    if (P.hinted) { st.hint = true; $("ground-text").innerHTML = esc(P.hint); $("ground").hidden = false; }
+    st.marks = Array(slotCount(P)).fill(null);
+    if (P.hinted) { st.hint = true; $("ground-text").textContent = P.hint; $("ground-docs").innerHTML = docLinks(P.docs); $("ground").hidden = false; }
     st.loading = false; st.start = Date.now();
   } catch (e) {
     st.failed = true; $("msg").textContent = e.message + " Press LAUNCH to retry.";
@@ -73,11 +77,12 @@ function render() {
   $("g-stage").textContent = "Stage " + (run.stage + 1) + " of " + run.stages.length;
   $("g-title").textContent = S.title;
   $("g-release").textContent = S.release;
-  $("g-feature").textContent = S.feature;
+  $("g-feature").textContent = st.cleared ? "Unlocked: " + S.feature : "";
   $("g-fuel").textContent = fmt(run.total);
   $("g-clock").textContent = clockText();
   $("fc-label").textContent = "Flight computer · target " + S.release.replace("PHP ", "PHP ");
   renderPath();
+  $("g-brief").textContent = S.objective || "";
   if (st.loading) {
     $("legacy").innerHTML = '<div class="ln"><span class="lc"><span class="m">// receiving telemetry…</span></span></div>';
     $("build").innerHTML = '<div class="ln"><span class="lc"><span class="m">// awaiting puzzle from mission control…</span></span></div>';
@@ -93,7 +98,7 @@ function render() {
     if (!l.includes("@")) return '<div class="ln"><span class="lc">' + (hl(l) || " ") + "</span></div>";
     const i = k++, id = st.placed[i], parts = l.split("@");
     const inner = id
-      ? '<button type="button" class="slot full' + (i === st.pop ? " pop" : "") + '" data-slot="' + i + '" aria-label="Unload module ' + (i + 1) + '">' + hl(S.tiles[id]) + "</button>"
+      ? '<button type="button" class="slot full' + (i === st.pop ? " pop" : "") + (st.marks[i] ? " " + st.marks[i] : "") + '" data-slot="' + i + '" aria-label="Unload module ' + (i + 1) + (st.marks[i] ? ", marked " + MARK[st.marks[i]] : "") + '">' + hl(S.tiles[id]) + (st.marks[i] ? '<span class="mark">' + MARK[st.marks[i]] + "</span>" : "") + "</button>"
       : '<span class="slot empty' + (i === firstEmpty ? " next" : "") + '">AWAITING MODULE ' + (i + 1) + "</span>";
     return '<div class="slotline"><span class="lc">' + hl(parts[0]) + "</span>" + inner + '<span class="lc">' + hl(parts[1] || "") + "</span></div>";
   }).join("");
@@ -112,15 +117,15 @@ function render() {
   st.wasArmed = armed;
 }
 
-function place(id) { if (st.cleared || !isFinite(st.start)) return; const i = st.placed.indexOf(null); if (i < 0) return; st.placed[i] = id; st.pop = i; $("msg").textContent = ""; Sound.load(); render(); }
-function unplace(i) { if (st.cleared || !st.placed[i]) return; st.placed[i] = null; $("msg").textContent = ""; Sound.unload(); render(); }
+function place(id) { if (st.cleared || !isFinite(st.start)) return; const i = st.placed.indexOf(null); if (i < 0) return; st.placed[i] = id; st.marks[i] = null; st.pop = i; $("msg").textContent = ""; Sound.load(); render(); }
+function unplace(i) { if (st.cleared || !st.placed[i]) return; st.placed[i] = null; st.marks[i] = null; $("msg").textContent = ""; Sound.unload(); render(); }
 function unplaceLast() { for (let i = st.placed.length - 1; i >= 0; i--) if (st.placed[i]) return unplace(i); }
 async function useHint() {
   if (st.hint || st.cleared || st.busy || !isFinite(st.start)) return;
   st.busy = true;
   try {
-    const { hint } = await Api.hint(run.id);
-    st.hint = true; $("ground-text").innerHTML = esc(hint); $("ground").hidden = false; Sound.hint(); render();
+    const { hint, docs } = await Api.hint(run.id);
+    st.hint = true; $("ground-text").textContent = hint; $("ground-docs").innerHTML = docLinks(docs); $("ground").hidden = false; Sound.hint(); render();
   } catch (e) { $("msg").textContent = e.message; }
   finally { st.busy = false; }
 }
@@ -138,7 +143,12 @@ async function launch() {
   finally { st.busy = false; }
   if (!res.ok) {
     st.wrong++;
-    $("msg").textContent = "Launch aborted (−10). " + res.right + " of " + p.length + " modules are in the right place.";
+    st.marks = res.marks;
+    $("msg").textContent = "Launch aborted (−10). " + res.right + " of " + p.length + " modules check out. Diagnostics below; fix the marked slots and launch again.";
+    $("diag").innerHTML = res.diag.map((d) =>
+      '<li class="' + d.mark + '"><b>SLOT ' + (d.slot + 1) + " · " + MARK[d.mark] + "</b><span><code>" + hl(S.tiles[d.tile]) + '</code><span class="why">' + esc(d.why) + "</span></span></li>").join("");
+    $("diag").hidden = false;
+    render();
     fc.classList.remove("shake"); void fc.offsetWidth; fc.classList.add("shake");
     Sound.abort();
     return;
@@ -148,7 +158,7 @@ async function launch() {
   st.hint = res.hint; st.wrong = res.wrong;
   run.total = res.total;
   if (res.done) run.result = res;
-  S.lesson = res.lesson;
+  Object.assign(S, { feature: res.feature, concept: res.concept, lesson: res.lesson, docs: res.docs });
   const rows = [["Stage cleared", "+100"], ["Speed bonus (" + secs + "s)", "+" + speed]];
   if (st.hint) rows.push(["Ground support", "−20"]);
   if (st.wrong) rows.push(["Aborts ×" + st.wrong, "−" + st.wrong * 10]);
@@ -156,7 +166,12 @@ async function launch() {
   rows.push(["Fuel earned", fmt(earned)]);
   $("r-bd").innerHTML = rows.map((r, i) => '<div class="bd' + (i === rows.length - 1 ? " total" : "") + '"><span>' + r[0] + '</span><span class="ok">' + r[1] + "</span></div>").join("");
   $("r-title").textContent = "Liftoff · +" + earned + " fuel";
-  $("r-lesson").innerHTML = esc(S.lesson);
+  $("r-concept").textContent = S.concept;
+  $("r-lesson").textContent = S.lesson;
+  $("r-docs").innerHTML = docLinks(S.docs);
+  $("r-decode").hidden = !res.decoys.length;
+  $("r-decode-list").innerHTML = res.decoys.map((d) => "<li><code>" + hl(d.text) + "</code><span>" + esc(d.why) + "</span></li>").join("");
+  $("diag").hidden = true; st.marks = st.marks.map(() => null);
   $("r-flawless").hidden = !flawless;
   $("next").textContent = run.stage + 1 < run.stages.length ? "NEXT STAGE →" : "COMPLETE MISSION →";
   $("play").hidden = true;
@@ -190,7 +205,7 @@ async function debrief() {
   $("d-flawless").textContent = flawless + " / " + n;
   $("d-time").textContent = fmtTime(secs);
   $("d-table").innerHTML = report.map((r, i) =>
-    "<tr><td>" + (i + 1) + " · " + esc(r.stage) + '<span class="rel">' + esc(r.release) + "</span></td><td>" + esc(r.feature) + '</td><td class="num">' + r.secs + "s</td><td>" + (r.hint ? '<span class="warn">yes</span>' : "—") + '</td><td class="num">' + (r.wrong ? '<span class="warn">' + r.wrong + "</span>" : "0") + '</td><td class="num' + (r.flawless ? " ok" : "") + '">' + r.earned + "</td></tr>").join("");
+    "<tr><td>" + (i + 1) + " · " + esc(r.stage) + '<span class="rel">' + esc(r.release) + "</span></td><td>" + esc(r.feature) + '</td><td class="num">' + r.secs + "s</td><td>" + (r.hint ? '<span class="warn">yes</span>' : "—") + '</td><td class="num">' + (r.wrong ? '<span class="warn">' + r.wrong + "</span>" : "0") + '</td><td class="num' + (r.flawless ? " ok" : "") + '">' + r.earned + "</td><td>" + (r.docs && r.docs[0] ? '<a class="doc" href="' + esc(r.docs[0][1]) + '" target="_blank" rel="noopener">' + esc(r.docs[0][0]) + " ↗</a>" : "") + "</td></tr>").join("");
   $("d-place").textContent = "#" + res.place;
   try { renderLog($("log-debrief"), await Api.flightLog(), res.entry.callsign); }
   catch (e) { $("log-debrief").innerHTML = '<span class="empty-log">' + esc(e.message) + "</span>"; }
