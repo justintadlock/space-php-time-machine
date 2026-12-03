@@ -1,0 +1,119 @@
+// Mission runs. The server picks the stages, hands out each puzzle, times it, checks every launch
+// and keeps the score. The browser never sends a score.
+//
+//   POST /api/runs                 { callsign, mode }  → { id, stages: [{ title, release, feature, era }] }
+//   POST /api/runs/:id/stage                            → puzzle for the current stage; starts its clock
+//   POST /api/runs/:id/hint                             → { hint }  (costs 20 fuel on this stage)
+//   POST /api/runs/:id/launch      { placed: [tileId] } → { ok: false, right } or the stage result
+//                                                        425 if sooner than a person could play (see minLaunchMs)
+import { ERAS, STAGES } from "../../_lib/stages.js";
+import { db, all, first, run, token, json } from "../../_lib/db.js";
+import { check, stageScore, minLaunchMs } from "../../_lib/scoring.js";
+
+const MODES = new Set(["standard", "tour"]);
+const slotCount = (S) => S.build.filter((l) => l.includes("@")).length;
+const meta = (S) => ({ title: S.title, release: S.release, feature: S.feature, era: S.era });
+
+export async function POST(request, { env, params }) {
+  const parts = String(params.splat ?? params.rest ?? "").split("/").filter(Boolean);
+  const DB = await db(env);
+  if (parts.length === 0) return create(DB, request);
+  if (parts.length !== 2 || !/^[0-9a-f]{32}$/.test(parts[0])) return json({ error: "Not found." }, 404);
+
+  const row = await first(DB, "SELECT * FROM runs WHERE id = ?", parts[0]);
+  if (!row) return json({ error: "Unknown run." }, 404);
+  const r = { ...row, stage_index: Number(row.stage_index), hint: Number(row.hint) === 1, wrong: Number(row.wrong), total: Number(row.total) };
+  const ids = JSON.parse(r.stage_ids);
+  if (r.finished_at != null || r.stage_index >= ids.length) return json({ error: "This mission is already complete." }, 409);
+  const S = STAGES[ids[r.stage_index]];
+
+  switch (parts[1]) {
+    case "stage": return startStage(DB, r, S);
+    case "hint": return hint(DB, r, S);
+    case "launch": return launch(DB, r, S, ids, request);
+    default: return json({ error: "Not found." }, 404);
+  }
+}
+
+async function create(DB, request) {
+  let body;
+  try { body = await request.json(); } catch { return json({ error: "Send JSON." }, 400); }
+  const callsign = String(body?.callsign ?? "").replace(/[\u0000-\u001f\u007f]/g, "").replace(/\s+/g, " ").trim().toUpperCase().slice(0, 16) || "ANON CREW";
+  const mode = String(body?.mode ?? "");
+  if (!MODES.has(mode)) return json({ error: "Unknown mode." }, 400);
+
+  const ids = mode === "tour"
+    ? STAGES.map((_, i) => i)
+    : ERAS.map((_, e) => { const pool = STAGES.flatMap((s, i) => (s.era === e ? [i] : [])); return pool[Math.floor(Math.random() * pool.length)]; });
+  const id = token(16);
+  await run(DB, "INSERT INTO runs (id, callsign, mode, stage_ids, report, nonce, created_at) VALUES (?, ?, ?, ?, '[]', ?, ?)",
+    id, callsign, mode, JSON.stringify(ids), token(8), Date.now());
+  return json({ id, callsign, mode, stages: ids.map((i) => meta(STAGES[i])) }, 201);
+}
+
+// Hand out the puzzle and start the clock. Asking again returns the same puzzle without resetting the clock.
+async function startStage(DB, r, S) {
+  if (r.stage_started_at == null) {
+    await run(DB, "UPDATE runs SET stage_started_at = ? WHERE id = ? AND stage_index = ? AND stage_started_at IS NULL", Date.now(), r.id, r.stage_index);
+  }
+  return json({ index: r.stage_index, ...meta(S), legacy: S.legacy, build: S.build, tiles: S.tiles, hinted: r.hint, hint: r.hint ? S.hint : null });
+}
+
+async function hint(DB, r, S) {
+  if (r.stage_started_at == null) return json({ error: "Start the stage first." }, 409);
+  await run(DB, "UPDATE runs SET hint = 1 WHERE id = ? AND stage_index = ?", r.id, r.stage_index);
+  return json({ hint: S.hint });
+}
+
+async function launch(DB, r, S, ids, request) {
+  if (r.stage_started_at == null) return json({ error: "Start the stage first." }, 409);
+  let body;
+  try { body = await request.json(); } catch { return json({ error: "Send JSON." }, 400); }
+  const placed = body?.placed;
+  const slots = slotCount(S);
+  if (!Array.isArray(placed) || placed.length !== slots || new Set(placed).size !== slots ||
+      !placed.every((x) => typeof x === "string" && Object.hasOwn(S.tiles, x))) {
+    return json({ error: "Load every slot with a different module before launch." }, 400);
+  }
+
+  // Too soon after the puzzle arrived to be a person. Checked before the answer so a script learns nothing.
+  const elapsed = Date.now() - Number(r.stage_started_at);
+  const windowMs = minLaunchMs(slots);
+  if (elapsed < windowMs) {
+    const wait = Math.ceil((windowMs - elapsed) / 1000);
+    return json({ error: "Launch window not open yet. Check your modules and try again in " + wait + "s.", retryAfter: wait }, 425);
+  }
+
+  const { ok, right } = check(S, placed);
+  if (!ok) {
+    await run(DB, "UPDATE runs SET wrong = wrong + 1 WHERE id = ? AND stage_index = ?", r.id, r.stage_index);
+    return json({ ok: false, right, slots });
+  }
+
+  const now = Date.now();
+  const secs = Math.floor((now - Number(r.stage_started_at)) / 1000);
+  const hinted = r.hint, wrong = r.wrong;
+  const { speed, flawless, earned } = stageScore({ secs, hint: hinted, wrong });
+  const report = JSON.parse(r.report);
+  report.push({ stage: S.title, release: S.release, feature: S.feature, secs, hint: hinted, wrong, earned, flawless });
+  const total = r.total + earned;
+  const next = r.stage_index + 1;
+  const done = next >= ids.length;
+
+  // Advance only if nobody else advanced this stage first; the nonce tells us whose update won.
+  const nonce = token(8);
+  await run(DB,
+    "UPDATE runs SET stage_index = ?, stage_started_at = NULL, hint = 0, wrong = 0, total = ?, report = ?, nonce = ?, finished_at = ? WHERE id = ? AND stage_index = ?",
+    next, total, JSON.stringify(report), nonce, done ? now : null, r.id, r.stage_index);
+  const after = await first(DB, "SELECT nonce FROM runs WHERE id = ?", r.id);
+  if (after?.nonce !== nonce) return json({ error: "This stage was already launched." }, 409);
+
+  const result = { ok: true, secs, speed, hint: hinted, wrong, earned, flawless, lesson: S.lesson, total, done };
+  if (done) {
+    const ahead = await first(DB, "SELECT COUNT(*) AS n FROM runs WHERE finished_at IS NOT NULL AND (total > ? OR (total = ? AND finished_at < ?))", total, total, now);
+    result.place = Number(ahead?.n ?? 0) + 1;
+    result.report = report;
+    result.entry = { id: r.id };
+  }
+  return json(result);
+}

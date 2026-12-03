@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PHP Time Machine: Mission Control</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;700&family=IBM+Plex+Mono:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a 1960s flight director's console, playful but exact about the code
+   IDEA: each PHP release is a leg of the flight; you load code modules and launch
+   PICTURE: a launch pad at night on the briefing; a live flight computer in play
+   COLOUR and TYPE: console grey, phosphor green, launch orange, hazard gold; Oswald + IBM Plex Mono
+   LAYOUT: top bar, flight path, telemetry vs flight computer, module bay + launch housing */
+:root{color-scheme:dark;--bg:#202224;--bg2:#26292B;--panel:#2E3133;--panel2:#34383A;--well:#17191A;--line:#3C4043;--ink:#ECE7D9;--dim:#A9A497;--faint:#77736A;--orange:#FF8A1F;--amber:#FFB15C;--green:#4CD38A;--crt:#08120D;--crtink:#D6F5E3;--red:#C8321E;--gold:#F2C230;
+--k:#FF9A4D;--t:#7FD8FF;--v:#F4ECD6;--s:#FFD479;--n:#F78FB3;--f:#9EE6B8;--c:#7FD8FF;--a:#C9B2FF;--o:#F2C230;--m:#7F8C84}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{background:var(--bg)}
+body{margin:0;color:var(--ink);font:16px/1.55 'IBM Plex Mono',ui-monospace,monospace;overflow-x:clip;background:radial-gradient(1200px 600px at 50% -200px,#2C3033,transparent),var(--bg);min-height:100vh}
+button{font:inherit;cursor:pointer;color:inherit}
+button:focus-visible,input:focus-visible,label.mode:focus-within{outline:3px solid var(--gold);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 56px;display:flex;flex-direction:column;gap:22px}
+.lab{font-family:'Oswald',sans-serif;font-size:13px;letter-spacing:.16em;color:var(--dim);text-transform:uppercase}
+.row{display:flex;flex-wrap:wrap;gap:20px}
+/* console panels with corner rivets */
+.panel{border-radius:12px;padding:18px 20px;background:
+ radial-gradient(circle at 10px 10px,#5B6063 2px,transparent 2.5px),radial-gradient(circle at calc(100% - 10px) 10px,#5B6063 2px,transparent 2.5px),
+ radial-gradient(circle at 10px calc(100% - 10px),#5B6063 2px,transparent 2.5px),radial-gradient(circle at calc(100% - 10px) calc(100% - 10px),#5B6063 2px,transparent 2.5px),
+ linear-gradient(180deg,var(--panel2),var(--panel));box-shadow:0 1px 0 rgba(255,255,255,.05) inset,0 10px 24px rgba(0,0,0,.25)}
+/* top bar */
+.bar{max-width:1240px;margin:0 auto;padding:18px max(4vw,16px);display:flex;justify-content:space-between;align-items:center;gap:16px}
+.brand{display:flex;align-items:center;gap:12px;font-family:'Oswald',sans-serif;letter-spacing:.14em;font-size:15px}
+.brand b{font-weight:700;color:var(--ink)}.brand span{color:var(--dim)}
+.iconbtn{min-width:44px;min-height:44px;border-radius:10px;border:2px solid var(--line);background:var(--well);display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0 12px;font:500 13px 'Oswald',sans-serif;letter-spacing:.12em;color:var(--dim)}
+.iconbtn:hover{border-color:var(--dim);color:var(--ink)}
+.iconbtn[aria-pressed=true]{color:var(--orange);border-color:#6B4A2A}
+/* code + PHP highlighting */
+.code{flex:1 1 440px;border-radius:12px;padding:0;display:flex;flex-direction:column;overflow:hidden}
+.codehead{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 18px;border-bottom:2px solid rgba(255,255,255,.06)}
+.codebody{padding:14px 18px 18px 0;overflow-x:auto;counter-reset:ln;font-size:14px;line-height:1.75}
+.ln,.slotline{counter-increment:ln;white-space:pre;display:flex;align-items:center;min-height:1.75em}
+.lc{white-space:pre}
+.ln::before,.slotline::before{content:counter(ln);flex:none;width:3.2em;padding-right:1.2em;text-align:right;color:#4E5450;font-size:12px;user-select:none}
+.tele{background:var(--well);border:2px solid var(--line)}
+.tele .codebody{filter:saturate(.45) brightness(.92)}
+.tele .stamp{font:500 12px 'Oswald',sans-serif;letter-spacing:.14em;color:var(--faint);border:1px solid var(--line);border-radius:4px;padding:2px 8px}
+.fc{background:radial-gradient(120% 90% at 50% 0%,#0E1E15,var(--crt));border:2px solid var(--green);position:relative;color:var(--crtink);box-shadow:0 0 0 4px rgba(76,211,138,.08),0 0 30px rgba(76,211,138,.14) inset}
+.fc::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(180deg,transparent 0 2px,rgba(0,0,0,.16) 2px 3px);pointer-events:none}
+.fc .codebody{text-shadow:0 0 6px rgba(120,255,180,.18)}
+.fc.shake{animation:shake .4s}
+@keyframes shake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+.fc.flash{animation:flash .7s}
+@keyframes flash{0%{box-shadow:0 0 0 4px rgba(76,211,138,.08),0 0 30px rgba(76,211,138,.14) inset}30%{box-shadow:0 0 0 8px rgba(76,211,138,.35),0 0 60px rgba(76,211,138,.4) inset}}
+.loaded{font:500 13px 'Oswald',sans-serif;letter-spacing:.12em;color:var(--green)}
+.k{color:var(--k)}.t{color:var(--t)}.v{color:var(--v)}.s{color:var(--s)}.n{color:var(--n)}.f{color:var(--f)}.c{color:var(--c)}.a{color:var(--a)}.o{color:var(--o);font-weight:600}.m{color:var(--m);font-style:italic}
+.slot{min-height:36px;padding:4px 12px;border-radius:6px;font:inherit;font-size:14px;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;margin:2px 0}
+.slot.full{border:1.5px solid rgba(76,211,138,.7);background:rgba(76,211,138,.1)}
+.slot.full:hover{background:rgba(255,107,107,.12);border-color:#FF8A8A}
+.slot.empty{border:1.5px dashed #3F5A4B;color:#5F7A6B;background:transparent;font-size:13px;letter-spacing:.06em}
+.slot.next{border-color:var(--orange);color:var(--orange);animation:blink 1.4s infinite}
+@keyframes blink{50%{border-color:rgba(255,138,31,.35)}}
+.slot.pop{animation:pop .35s}
+@keyframes pop{0%{transform:scale(.96);background:rgba(76,211,138,.4)}100%{transform:none}}
+/* flight path */
+.path{list-style:none;margin:0;padding:16px 20px 14px;display:grid;gap:10px}
+.seg{display:flex;flex-direction:column;gap:8px}
+.seg-top{display:flex;align-items:center;gap:8px;font:500 13px 'Oswald',sans-serif;letter-spacing:.1em;color:var(--faint);white-space:nowrap}
+.seg-top::after{content:"";flex:1;height:2px;border-radius:1px;background:var(--line)}
+.seg.done .seg-top{color:var(--green)}.seg.done .seg-top::after{background:var(--green)}
+.seg.now .seg-top{color:var(--orange)}.seg.now .seg-top::after{background:linear-gradient(90deg,var(--orange),var(--line))}
+.pips{display:flex;gap:6px}
+.pip{flex:1;height:12px;border-radius:3px;background:#3A3E41;position:relative}
+.pip.done{background:var(--green);box-shadow:0 0 8px rgba(76,211,138,.6)}
+.pip.now{background:var(--orange);box-shadow:0 0 10px rgba(255,138,31,.8);animation:pulse 1.2s infinite}
+@keyframes pulse{50%{opacity:.55}}
+.path-cap{display:flex;justify-content:space-between;gap:12px;padding:0 20px 14px;font-size:13px;color:var(--dim)}
+/* game header */
+.ghead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:16px}
+.gtitle{font:700 clamp(30px,4.4vw,46px)/1.02 'Oswald',sans-serif;letter-spacing:.03em;margin:4px 0 0;text-wrap:balance}
+.gfeature{display:inline-flex;gap:10px;align-items:center;margin-top:8px;font-size:14px;color:var(--dim)}
+.chip{font:500 12px 'Oswald',sans-serif;letter-spacing:.12em;padding:3px 10px;border-radius:999px;border:1px solid #6B4A2A;color:var(--amber)}
+.gauges{display:flex;gap:12px}
+.gauge{background:var(--well);border:2px solid var(--line);border-radius:10px;padding:8px 14px;display:flex;flex-direction:column;align-items:flex-end;min-width:128px}
+.gauge b{font:500 32px/1.1 'Oswald',sans-serif;font-variant-numeric:tabular-nums}
+/* module bay */
+.bay{flex:999 1 600px;display:flex;flex-direction:column;gap:14px}
+.tiles{display:flex;flex-wrap:wrap;gap:12px}
+.tile{position:relative;min-height:50px;padding:10px 16px 10px 12px;border-radius:8px;border:1px solid #4A4F52;border-top:3px solid var(--orange);background:linear-gradient(180deg,#24282A,#1A1D1E);font-size:13.5px;display:flex;align-items:center;gap:12px;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;box-shadow:0 4px 0 #111314,0 6px 14px rgba(0,0,0,.3);transition:transform .08s,box-shadow .08s,border-color .15s}
+.tile:hover{transform:translateY(-2px);border-color:#7A6A55;border-top-color:var(--amber)}
+.tile:active{transform:translateY(3px);box-shadow:0 1px 0 #111314}
+.tile kbd{flex:none;font:600 11px 'IBM Plex Mono',monospace;color:#1A1C1D;background:linear-gradient(#E6E0D0,#BDB7A8);border-radius:4px;padding:2px 6px;box-shadow:0 2px 0 #77736A}
+.tile.gone{visibility:hidden}
+.msg{min-height:1.6em;font-size:14px;color:var(--amber)}
+.ground{display:flex;gap:12px;align-items:flex-start;font-size:14px;color:var(--crtink);background:rgba(76,211,138,.08);border:1px solid rgba(76,211,138,.35);border-radius:8px;padding:10px 12px}
+.ground b{font:500 12px 'Oswald',sans-serif;letter-spacing:.14em;color:var(--green);padding-top:2px;flex:none}
+/* launch housing */
+.side{flex:1 1 270px;display:flex;flex-direction:column;gap:14px}
+.status{display:flex;align-items:center;gap:10px;font:500 14px 'Oswald',sans-serif;letter-spacing:.14em;color:var(--dim)}
+.status i{width:12px;height:12px;border-radius:50%;background:#5A3A1F}
+.status.armed{color:var(--orange)}.status.armed i{background:var(--orange);box-shadow:0 0 10px var(--orange)}
+.housing{padding:10px;border-radius:16px;background:repeating-linear-gradient(-45deg,var(--gold) 0 12px,#1A1C1D 12px 24px)}
+.launch{width:100%;min-height:96px;border-radius:10px;border:0;background:radial-gradient(120% 100% at 50% 0%,#E2472F,#A8261A);color:#FFF4E6;font:700 28px 'Oswald',sans-serif;letter-spacing:.16em;box-shadow:0 6px 0 #6E170D,0 0 0 2px #1A1C1D inset;transition:transform .08s,filter .2s;filter:saturate(.55) brightness(.8)}
+.launch.armed{filter:none;animation:armed 1.6s infinite}
+@keyframes armed{50%{box-shadow:0 6px 0 #6E170D,0 0 26px rgba(255,90,40,.75)}}
+.launch:active{transform:translateY(4px);box-shadow:0 2px 0 #6E170D}
+.btn{min-height:52px;border-radius:10px;padding:0 22px;font:700 15px 'Oswald',sans-serif;letter-spacing:.14em}
+.ghost{border:2px solid #5A5E61;background:var(--well)}
+.ghost:hover{border-color:var(--dim)}
+.go{border:0;background:linear-gradient(180deg,#FF9B3D,var(--orange));color:#1A1205;box-shadow:0 4px 0 #A4520C}
+.go:active{transform:translateY(3px);box-shadow:0 1px 0 #A4520C}
+.keys{font-size:12px;color:var(--faint);line-height:1.6}
+.keys kbd{font:600 11px 'IBM Plex Mono';color:var(--dim);border:1px solid var(--line);border-radius:3px;padding:0 4px}
+/* result */
+.result{background:radial-gradient(100% 140% at 0% 0%,#1C4A31,#0F2A1C);border:2px solid var(--green);border-radius:14px;padding:22px 24px;display:flex;flex-wrap:wrap;gap:24px;align-items:center;position:relative;overflow:hidden}
+.result h2{margin:0;font:700 clamp(28px,4vw,38px)/1.05 'Oswald',sans-serif;color:var(--green);letter-spacing:.05em}
+.result p{margin:0;font-size:15px;line-height:1.65;color:#DDF6E8;max-width:68ch}
+.result code{font:inherit;background:rgba(0,0,0,.3);padding:1px 5px;border-radius:4px}
+.flawless{position:absolute;top:14px;right:18px;font:700 13px 'Oswald',sans-serif;letter-spacing:.18em;color:var(--gold);border:2px solid var(--gold);border-radius:6px;padding:3px 10px;transform:rotate(4deg)}
+.bd{display:flex;justify-content:space-between;gap:12px;font-size:14px;font-variant-numeric:tabular-nums}
+.bd.total{border-top:1px solid rgba(76,211,138,.4);padding-top:6px;margin-top:2px;font-weight:600}
+.rocket{position:absolute;right:30px;bottom:-90px;width:44px;animation:lift 1.8s cubic-bezier(.5,0,.9,.5) forwards;pointer-events:none}
+@keyframes lift{0%{transform:translateY(0)}100%{transform:translateY(-420px)}}
+/* briefing */
+.hero{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:20px;align-items:stretch}
+.hero-copy{display:flex;flex-direction:column;gap:18px;padding:28px}
+.hero h1{font:700 clamp(40px,6vw,64px)/1 'Oswald',sans-serif;margin:0;letter-spacing:.02em;text-wrap:balance}
+.hero h1 span{color:var(--orange)}
+.hero p{margin:0;font-size:16px;color:#CFE9DA;max-width:56ch}
+.scene{border-radius:12px;overflow:hidden;min-height:380px;position:relative;background:#0B1220}
+.scene svg{position:absolute;inset:0;width:100%;height:100%}
+.modes{border:0;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px}
+.mode{display:flex;gap:12px;align-items:flex-start;padding:14px;border:2px solid var(--line);border-radius:10px;cursor:pointer;background:var(--well);font-size:13px;line-height:1.5;color:var(--dim)}
+.mode b{display:block;font:500 16px 'Oswald',sans-serif;letter-spacing:.12em;color:var(--ink);margin-bottom:2px}
+.mode input{appearance:none;flex:none;width:18px;height:18px;margin:3px 0 0;border-radius:50%;border:2px solid #6A6E70;background:transparent}
+.mode input:checked{border-color:var(--orange);background:radial-gradient(circle,var(--orange) 0 4px,transparent 5px)}
+.mode:has(input:checked){border-color:var(--orange);background:linear-gradient(180deg,#2B2219,var(--well))}
+.start{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
+.field{flex:1 1 220px;display:flex;flex-direction:column;gap:6px}
+label.f{font-size:13px;color:var(--dim)}
+input.cs{width:100%;min-height:52px;padding:0 14px;border-radius:10px;border:2px solid #4A4F52;background:var(--well);color:var(--ink);font:16px 'IBM Plex Mono',monospace;text-transform:uppercase;letter-spacing:.08em}
+input.cs::placeholder{color:#6A6E70}
+.steps{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px}
+.steps li{display:flex;gap:12px;align-items:flex-start;font-size:14px;color:var(--dim)}
+.steps b{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--well);border:2px solid var(--line);font:600 13px 'Oswald',sans-serif;color:var(--orange)}
+.score-row{display:flex;justify-content:space-between;gap:12px;font-size:14px;padding:6px 0;border-bottom:1px dashed var(--line);font-variant-numeric:tabular-nums}
+.score-row:last-of-type{border-bottom:0}
+.log{display:flex;flex-direction:column;gap:4px;font-size:14px;font-variant-numeric:tabular-nums}
+.log div{display:flex;justify-content:space-between;gap:12px;padding:7px 10px;border-radius:8px}
+.log div:nth-child(1) .rk{color:var(--gold)}
+.log div.me{background:#3A3E41;outline:1px solid #6B4A2A}
+.rk{display:inline-block;width:2.2em;color:var(--faint)}
+.empty-log{font-size:14px;color:var(--faint)}
+/* debrief */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:14px}
+.stat{background:var(--well);border:2px solid var(--line);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:2px}
+.stat b{font:500 clamp(30px,4vw,40px)/1.1 'Oswald',sans-serif;font-variant-numeric:tabular-nums}
+.rank-title{font:700 clamp(36px,6vw,60px)/1 'Oswald',sans-serif;color:var(--orange);margin:0;letter-spacing:.03em}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line)}
+th{font:500 12px 'Oswald',sans-serif;letter-spacing:.14em;color:var(--dim)}
+td.num,th.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+td .rel{color:var(--faint);font-size:12px;display:block}
+.ok{color:var(--green)}.warn{color:var(--amber)}
+.scroll{overflow-x:auto}
+/* countdown */
+.count{position:fixed;inset:0;background:radial-gradient(circle at 50% 60%,rgba(255,138,31,.18),rgba(16,17,18,.95) 60%);display:grid;place-items:center;z-index:5;text-align:center}
+.count b{display:block;font:700 clamp(110px,22vw,220px)/1 'Oswald',sans-serif;color:var(--orange);text-shadow:0 0 40px rgba(255,138,31,.6)}
+.count span{font:500 16px 'Oswald',sans-serif;letter-spacing:.3em;color:var(--dim)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media(max-width:600px){.gauge{min-width:0;flex:1}.gauge b{font-size:26px}.launch{min-height:76px;font-size:24px}.path{padding:14px}.seg-top{font-size:11px;letter-spacing:.04em}.hero-copy{padding:20px}.scene{min-height:260px}.brand span{display:none}.brand b{white-space:nowrap;font-size:14px}#mute-label{display:none}.gauges{width:100%}.gauge .lab{font-size:11px;letter-spacing:.1em}.codehead .lab{font-size:12px;letter-spacing:.1em}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<div class="bar">
+<div class="brand"><svg width="28" height="28" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="none" stroke="#FF8A1F" stroke-width="2"/><path d="M20 7c6 6 7 15 7 22H13c0-7 1-16 7-22z" fill="#ECE7D9"/><circle cx="20" cy="18" r="3" fill="#08120D" stroke="#4CD38A" stroke-width="1.5"/><path d="M16 30h8l-4 7z" fill="#FF8A1F"/></svg><b>PHP TIME MACHINE</b><span>· MISSION CONTROL</span></div>
+<button class="iconbtn" id="mute" type="button" aria-pressed="false" aria-label="Sound on. Press to mute."><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path id="wave" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/><path id="cross" d="M16 9l6 6M22 9l-6 6" hidden/></svg><span id="mute-label">SOUND ON</span></button>
+</div>
+
+<!-- BRIEFING -->
+<main class="wrap screen" id="briefing">
+<div class="hero">
+<section class="panel hero-copy" style="background:radial-gradient(120% 90% at 0% 0%,#123222,#0A1510);border:2px solid #2F6A4B">
+<span class="lab" style="color:var(--green)">Telemetry incoming · 2014 → 2026</span>
+<h1>Fly legacy PHP <span>to 8.6.</span></h1>
+<p>Old code is drifting in from 2014. Rebuild each piece with the modern PHP feature it calls for: load the right modules into the flight computer, dodge the faulty ones, and launch.</p>
+<fieldset class="modes"><legend class="sr">Mission length</legend>
+<label class="mode"><input type="radio" name="mode" value="standard" checked><span><b>Standard mission</b><span id="m-std"></span></span></label>
+<label class="mode"><input type="radio" name="mode" value="tour"><span><b>Grand tour</b><span id="m-tour"></span></span></label>
+</fieldset>
+<div class="start">
+<div class="field"><label class="f" for="callsign">Your callsign</label><input class="cs" id="callsign" maxlength="16" autocomplete="off" placeholder="e.g. elephpant-1"></div>
+<button class="btn go" id="begin" type="button">BEGIN COUNTDOWN</button>
+</div>
+</section>
+<div class="scene" aria-hidden="true"><svg id="scene" viewBox="0 0 480 440" preserveAspectRatio="xMidYMax slice"></svg></div>
+</div>
+<ol class="steps panel" style="padding:18px 20px">
+<li><b>1</b><span>Tap a module, or press its number, to load it into the next empty slot.</span></li>
+<li><b>2</b><span>Tap a loaded module, or press Backspace, to pull it back out.</span></li>
+<li><b>3</b><span>When every slot is full the launch button arms. Hit it, or press Enter.</span></li>
+</ol>
+<div class="row">
+<section class="panel" style="flex:1 1 380px">
+<span class="lab">Scoring</span>
+<div style="margin-top:8px">
+<div class="score-row"><span>Stage cleared</span><span>+100</span></div>
+<div class="score-row"><span>Speed bonus: full for 10s, then −1 a second</span><span>up to +50</span></div>
+<div class="score-row"><span>Ground support hint</span><span class="warn">−20</span></div>
+<div class="score-row"><span>Aborted launch (wrong check)</span><span class="warn">−10</span></div>
+<div class="score-row"><span>Flawless: no hint, no abort</span><span class="ok">×1.5</span></div>
+</div>
+<p class="keys" style="margin:10px 0 0">Every cleared stage is worth at least 25 fuel.</p>
+</section>
+<section class="panel" style="flex:1 1 320px">
+<span class="lab">Flight log · top crews</span>
+<div class="log" id="log-brief" style="margin-top:8px"></div>
+<p class="keys" style="margin:10px 0 0">Saved in this browser.</p>
+</section>
+</div>
+</main>
+
+<!-- GAME -->
+<main class="wrap screen" id="game" hidden>
+<div class="ghead">
+<div>
+<span class="lab" id="g-stage">Stage</span>
+<h1 class="gtitle" id="g-title">Stage</h1>
+<div class="gfeature"><span class="chip" id="g-release">PHP</span><span id="g-feature"></span></div>
+</div>
+<div class="gauges">
+<div class="gauge"><span class="lab">Mission clock</span><b id="g-clock" style="color:var(--orange)">T+00:00</b></div>
+<div class="gauge"><span class="lab">Fuel</span><b id="g-fuel">0</b></div>
+</div>
+</div>
+<nav class="panel" style="padding:0" aria-label="Flight path">
+<ol class="path" id="path"></ol>
+<div class="path-cap"><span id="path-left"></span><span id="path-right"></span></div>
+</nav>
+<div class="row">
+<section class="code tele" aria-label="Legacy code from 2014">
+<div class="codehead"><span class="lab">Telemetry · received 2014</span><span class="stamp" id="t-stamp">LEGACY</span></div>
+<div class="codebody" id="legacy"></div>
+</section>
+<section class="code fc" id="fc" aria-label="Flight computer">
+<div class="codehead"><span class="lab" style="color:var(--green)" id="fc-label">Flight computer</span><span class="loaded" id="loaded"></span></div>
+<div class="codebody" id="build"></div>
+</section>
+</div>
+<div class="row" id="play">
+<section class="panel bay" aria-label="Module bay">
+<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><span class="lab">Module bay</span><span class="keys">Some modules are faulty</span></div>
+<div class="tiles" id="tiles"></div>
+<div class="msg" id="msg" role="status" aria-live="polite"></div>
+<div class="ground" id="ground" hidden><b>GROUND</b><span id="ground-text"></span></div>
+</section>
+<section class="panel side" aria-label="Launch controls">
+<div class="status" id="status"><i></i><span id="status-text">Awaiting modules</span></div>
+<div class="housing"><button class="launch" id="launch" type="button">LAUNCH</button></div>
+<button class="btn ghost" id="hint-btn" type="button" style="font-size:14px;letter-spacing:.08em;white-space:nowrap;display:flex;align-items:center;justify-content:center;gap:10px">GROUND SUPPORT <span class="warn">−20</span></button>
+<p class="keys" style="margin:0"><kbd>1</kbd>–<kbd>9</kbd> load · <kbd>⌫</kbd> unload · <kbd>H</kbd> hint · <kbd>Enter</kbd> launch</p>
+</section>
+</div>
+<section class="result" id="result" hidden aria-live="polite">
+<svg class="rocket" viewBox="0 0 40 90" aria-hidden="true"><path d="M20 2c10 10 12 26 12 40H8C8 28 10 12 20 2z" fill="#ECE7D9"/><path d="M20 2c10 10 12 26 12 40h-6c0-14-2-28-6-40z" fill="#C9C3B3"/><circle cx="20" cy="24" r="5" fill="#08120D" stroke="#4CD38A" stroke-width="2"/><path d="M8 40l-6 13h8zM32 40l6 13h-8z" fill="#C8321E"/><path d="M13 42h14l-3 10h-8z" fill="#5B6063"/><path d="M15 54h10l-5 34z" fill="#FF8A1F"/><path d="M17 54h6l-3 18z" fill="#F2C230"/></svg>
+<span class="flawless" id="r-flawless" hidden>FLAWLESS</span>
+<div style="flex:999 1 460px;display:flex;flex-direction:column;gap:10px">
+<span class="lab" style="color:#8FDDB2">Debrief</span>
+<h2 id="r-title">LIFTOFF</h2>
+<p id="r-lesson"></p>
+</div>
+<div style="flex:1 1 260px;display:flex;flex-direction:column;gap:6px">
+<div id="r-bd"></div>
+<button class="btn" id="next" type="button" style="margin-top:10px;border:0;background:var(--green);color:#08120D;box-shadow:0 4px 0 #2A8A56">NEXT STAGE →</button>
+</div>
+</section>
+</main>
+
+<!-- DEBRIEF -->
+<main class="wrap screen" id="debrief" hidden>
+<section class="panel" style="display:flex;flex-wrap:wrap;gap:20px;align-items:flex-end;justify-content:space-between;background:radial-gradient(120% 120% at 0% 0%,#3A2612,#1A1612);border:2px solid #6B4A2A">
+<div style="display:flex;flex-direction:column;gap:8px">
+<span class="lab" id="d-crew">Mission complete</span>
+<p class="rank-title" id="d-rank">FLIGHT DIRECTOR</p>
+<span id="d-rank-note" style="font-size:15px;color:#E9D6BF"></span>
+</div>
+<div style="display:flex;flex-wrap:wrap;gap:12px">
+<button class="btn ghost" id="brief-btn" type="button">BRIEFING ROOM</button>
+<button class="btn go" id="again" type="button">FLY AGAIN</button>
+</div>
+</section>
+<div class="stats">
+<div class="stat"><span class="lab">Final fuel</span><b id="d-fuel" style="color:var(--orange)">0</b></div>
+<div class="stat"><span class="lab">Flawless stages</span><b id="d-flawless">0</b></div>
+<div class="stat"><span class="lab">Time in flight</span><b id="d-time">0</b></div>
+<div class="stat"><span class="lab">Flight log rank</span><b id="d-place">#1</b></div>
+</div>
+<div class="row">
+<section class="panel" style="flex:999 1 560px">
+<span class="lab">Stage report</span>
+<div class="scroll" style="margin-top:8px"><table><thead><tr><th>Stage</th><th>Feature</th><th class="num">Time</th><th>Hint</th><th class="num">Aborts</th><th class="num">Fuel</th></tr></thead><tbody id="d-table"></tbody></table></div>
+</section>
+<section class="panel" style="flex:1 1 300px">
+<span class="lab">Flight log · top crews</span>
+<div class="log" id="log-debrief" style="margin-top:8px"></div>
+<p class="keys" style="margin:10px 0 0">Saved in this browser.</p>
+</section>
+</div>
+</main>
+
+<div class="count" id="count" hidden aria-live="assertive"><div><b id="count-n">3</b><span id="count-sub">T-MINUS</span></div></div>
+
+<script>
+{
+const ERAS = ["7.0 / 7.1", "7.4", "8.0", "8.1", "8.2", "8.3", "8.4", "8.5", "8.6"];
+const STAGES = [
+  // ----- 7.0 / 7.1 -----
+  { era: 0, title: "NULL & TYPES", release: "PHP 7.0 / 7.1", feature: "Types, ??",
+    legacy: ["function greet($name)", "{", "    $name = isset($name) ? $name : 'friend';", "    return 'Hello, ' . $name;", "}"],
+    build: ["@", "{", "    @", "}"],
+    tiles: { s: "function greet(?string $name): string", r: "return 'Hello, ' . ($name ?? 'friend');", x: "function greet(string? $name): string", y: "return 'Hello, ' . $name ?? 'friend';" },
+    answers: [["s", "r"]],
+    hint: "Nullable types put the ? before the type. And ?? binds more loosely than the dot, so it needs parentheses.",
+    lesson: "PHP 7.0 added scalar and return types plus the null coalescing operator ??. PHP 7.1 added nullable types like ?string." },
+  { era: 0, title: "SPACESHIP", release: "PHP 7.0", feature: "<=>",
+    legacy: ["usort($ships, function ($a, $b) {", "    if ($a['speed'] == $b['speed']) {", "        return 0;", "    }", "    return ($a['speed'] < $b['speed']) ? -1 : 1;", "});"],
+    build: ["usort($ships, function (array $a, array $b): int {", "    @", "});"],
+    tiles: { a: "return $a['speed'] <=> $b['speed'];", b: "return $a['speed'] <> $b['speed'];", c: "return $a['speed'] >=< $b['speed'];" },
+    answers: [["a"]],
+    hint: "The operator you want is shaped like a little spaceship.",
+    lesson: "The spaceship operator <=> (7.0) returns -1, 0 or 1, exactly what usort() wants. Swap the operands to sort descending. (<> is just 'not equal'.)" },
+  // ----- 7.4 -----
+  { era: 1, title: "ARROW FUNCTIONS", release: "PHP 7.4", feature: "fn() =>",
+    legacy: ["$prices = array(10, 20, 30);", "$taxRate = 0.2;", "$withTax = array_map(function ($price) use ($taxRate) {", "    return $price * (1 + $taxRate);", "}, $prices);"],
+    build: ["$prices = [10, 20, 30];", "$taxRate = 0.2;", "@"],
+    tiles: { a: "$withTax = array_map(fn($price) => $price * (1 + $taxRate), $prices);", b: "$withTax = array_map(fn($price) use ($taxRate) => $price * (1 + $taxRate), $prices);", c: "$withTax = array_map(fn($price) => { return $price * (1 + $taxRate); }, $prices);" },
+    answers: [["a"]],
+    hint: "Arrow functions capture outer variables automatically, and their body is a single expression.",
+    lesson: "fn() => (7.4) captures variables from the outer scope by value, so no use() clause. The body is one expression with no braces or return." },
+  { era: 1, title: "TYPED CARGO HOLD", release: "PHP 7.4", feature: "Typed properties, ??=",
+    legacy: ["class Config", "{", "    /** @var array */", "    private $options = array();", "", "    public function get($key)", "    {", "        if (!isset($this->options[$key])) {", "            $this->options[$key] = 'default';", "        }", "        return $this->options[$key];", "    }", "}"],
+    build: ["class Config", "{", "    @", "", "    public function get(string $key): string", "    {", "        @", "        return $this->options[$key];", "    }", "}"],
+    tiles: { p: "private array $options = [];", q: "$this->options[$key] ??= 'default';", x: "private $options: array = [];", y: "$this->options[$key] ?= 'default';" },
+    answers: [["p", "q"]],
+    hint: "Property types go before the name, like parameter types. The assignment operator combines ?? and =.",
+    lesson: "Typed properties (7.4) replace @var docblocks with types PHP enforces. ??= (7.4) assigns only when the left side is null or unset." },
+  // ----- 8.0 -----
+  { era: 2, title: "MATCH POINT", release: "PHP 8.0", feature: "match",
+    legacy: ["switch ($status) {", "    case 'draft':", "        $label = 'Draft';", "        break;", "    case 'publish':", "        $label = 'Published';", "        break;", "    default:", "        $label = 'Unknown';", "}"],
+    build: ["$label = match ($status) {", "    @", "    @", "    @", "};"],
+    tiles: { a: "'draft' => 'Draft',", b: "'publish' => 'Published',", c: "default => 'Unknown',", d: "case 'draft' => 'Draft';", e: "'publish': 'Published'," },
+    answers: [["a", "b", "c"]], orderless: true,
+    hint: "match arms look like key => value and end with a comma. No case, no break.",
+    lesson: "match (8.0) returns a value, compares strictly with ===, and throws UnhandledMatchError if nothing matches. Arm order only matters when arms overlap." },
+  { era: 2, title: "NULLSAFE DOCKING", release: "PHP 8.0", feature: "?->",
+    legacy: ["$country = null;", "if ($user !== null) {", "    $address = $user->getAddress();", "    if ($address !== null) {", "        $country = $address->getCountry();", "    }", "}"],
+    build: ["@"],
+    tiles: { a: "$country = $user?->getAddress()?->getCountry();", b: "$country = $user->?getAddress()->?getCountry();", c: "$country = $user?->getAddress()->getCountry();" },
+    answers: [["a"]],
+    hint: "Every link in the chain that might be null needs its own question mark, placed before the arrow.",
+    lesson: "The nullsafe operator ?-> (8.0) stops the chain and returns null as soon as one link is null. Each possibly-null step needs its own ?->." },
+  { era: 2, title: "NAMED COORDINATES", release: "PHP 8.0", feature: "str_contains, named args",
+    legacy: ["if (strpos($title, 'PHP') !== false) {", "    $top = array_slice($scores, 0, 3, true);", "}"],
+    build: ["if (@) {", "    @", "}"],
+    tiles: { a: "str_contains($title, 'PHP')", b: "$top = array_slice($scores, 0, 3, preserve_keys: true);", c: "str_contains('PHP', $title)", d: "$top = array_slice($scores, 0, 3, preserveKeys: true);", e: "$top = array_slice($scores, preserve_keys: true, 0, 3);" },
+    answers: [["a", "b"]],
+    hint: "Haystack first, then needle. Named arguments use the parameter's real name and come after positional ones.",
+    lesson: "str_contains() (8.0) ends the strpos() !== false dance. Named arguments (8.0) say what a bare true means, and must match the parameter name exactly." },
+  // ----- 8.1 -----
+  { era: 3, title: "ENUM ORBIT", release: "PHP 8.1", feature: "Backed enums",
+    legacy: ["class Status", "{", "    const DRAFT = 'draft';", "    const PUBLISH = 'publish';", "}"],
+    build: ["@", "{", "    @", "    @", "}"],
+    tiles: { h: "enum Status: string", a: "case Draft = 'draft';", b: "case Publish = 'publish';", x: "enum Status extends string", y: "const Draft = 'draft';" },
+    answers: [["h", "a", "b"], ["h", "b", "a"]],
+    hint: "A backed enum names its value type after a colon, and each value is a case.",
+    lesson: "Enums (8.1) are real types: Status::from('draft') gives Status::Draft, tryFrom() returns null for unknown values, and a typo is an error instead of a silent string." },
+  { era: 3, title: "FIRST-CLASS CREW", release: "PHP 8.1", feature: "strlen(...)",
+    legacy: ["$names = array_map(array($this, 'formatName'), $users);", "$lengths = array_map('strlen', $names);"],
+    build: ["@", "@"],
+    tiles: { a: "$names = array_map($this->formatName(...), $users);", b: "$lengths = array_map(strlen(...), $names);", c: "$names = array_map($this->formatName, $users);", d: "$lengths = array_map(strlen(), $names);" },
+    answers: [["a", "b"]],
+    hint: "Three dots inside the parentheses turn any function or method into a closure.",
+    lesson: "First-class callable syntax (8.1): strlen(...) and $this->formatName(...) create closures that IDEs and static analysis can follow, unlike strings and arrays." },
+  // ----- 8.2 -----
+  { era: 4, title: "READONLY CARGO", release: "PHP 8.0 + 8.2", feature: "Promotion, readonly class",
+    legacy: ["class Point", "{", "    private $x;", "    private $y;", "", "    public function __construct($x, $y)", "    {", "        $this->x = $x;", "        $this->y = $y;", "    }", "}"],
+    build: ["@", "{", "    public function __construct(", "        @", "        @", "    ) {}", "}"],
+    tiles: { h: "readonly class Point", x: "public int $x,", y: "public int $y,", c: "class readonly Point", u: "public $x," },
+    answers: [["h", "x", "y"]],
+    hint: "readonly goes before class. Readonly properties must have a type.",
+    lesson: "Constructor promotion (8.0) declares and assigns properties in one place. A readonly class (8.2) makes every property readonly, which means each one needs a type." },
+  { era: 4, title: "DICE IN ZERO-G", release: "PHP 8.2", feature: "Random\\Randomizer",
+    legacy: ["mt_srand(42);", "$roll = mt_rand(1, 6);"],
+    build: ["@", "@"],
+    tiles: { a: "$rng = new \\Random\\Randomizer(new \\Random\\Engine\\Mt19937(42));", b: "$roll = $rng->getInt(1, 6);", c: "$rng = new \\Random\\Randomizer(42);", d: "$roll = $rng->rand(1, 6);" },
+    answers: [["a", "b"]],
+    hint: "The seed belongs to an engine, and the engine goes into the Randomizer.",
+    lesson: "The Random extension (8.2) keeps seeded state in an object instead of a global, so one seeded generator can't disturb another part of your app." },
+  // ----- 8.3 -----
+  { era: 5, title: "CONSTANT VELOCITY", release: "PHP 8.3", feature: "Typed class constants",
+    legacy: ["interface HasVersion", "{", "    const VERSION = '1.0';", "}"],
+    build: ["interface HasVersion", "{", "    @", "}"],
+    tiles: { a: "const string VERSION = '1.0';", b: "const VERSION: string = '1.0';", c: "string const VERSION = '1.0';" },
+    answers: [["a"]],
+    hint: "The type sits between const and the name.",
+    lesson: "Typed class constants (8.3) stop a child class or implementation from quietly changing a constant's type." },
+  { era: 5, title: "SIGNAL CHECK", release: "PHP 8.3", feature: "json_validate()",
+    legacy: ["json_decode($payload);", "$isValid = json_last_error() === JSON_ERROR_NONE;"],
+    build: ["@"],
+    tiles: { a: "$isValid = json_validate($payload);", b: "$isValid = json_decode($payload) !== null;", c: "$isValid = json_is_valid($payload);" },
+    answers: [["a"]],
+    hint: "There's now a function whose whole job is this, named after what it does.",
+    lesson: "json_validate() (8.3) checks JSON without building the decoded value, so it uses less memory. Comparing json_decode() to null fails for the valid JSON text null." },
+  { era: 5, title: "OVERRIDE PROTOCOL", release: "PHP 8.3", feature: "#[\\Override]",
+    legacy: ["class Rocket extends Vehicle", "{", "    // overrides Vehicle::launch()", "    public function launch(): void { /* ... */ }", "}"],
+    build: ["class Rocket extends Vehicle", "{", "    @", "    public function launch(): void { /* ... */ }", "}"],
+    tiles: { a: "#[\\Override]", b: "@override", c: "#[\\Overrides]" },
+    answers: [["a"]],
+    hint: "It's an attribute, and attributes use #[ ].",
+    lesson: "#[\\Override] (8.3) makes PHP throw an error if the parent has no such method, so a rename in Vehicle can't silently orphan Rocket::launch()." },
+  // ----- 8.4 -----
+  { era: 6, title: "HOOKED", release: "PHP 8.4", feature: "Property hooks",
+    legacy: ["class User", "{", "    private $name;", "", "    public function getName() { return $this->name; }", "", "    public function setName($name)", "    {", "        $this->name = ucfirst($name);", "    }", "}"],
+    build: ["class User", "{", "    @", "        @", "    }", "}"],
+    tiles: { p: "public string $name {", s: "set => ucfirst($value);", g: "get => ucfirst($value);", f: "public function set($value) => ucfirst($value);" },
+    answers: [["p", "s"]],
+    hint: "A set hook receives the incoming value as $value. The short form stores whatever the expression returns.",
+    lesson: "Property hooks (8.4) put get and set logic on the property itself, so callers write $user->name = 'ada' and the hook stores 'Ada'. Goodbye getter/setter boilerplate." },
+  { era: 6, title: "SEARCH AND RESCUE", release: "PHP 8.4", feature: "array_find()",
+    legacy: ["$admin = null;", "foreach ($users as $user) {", "    if ($user->isAdmin()) {", "        $admin = $user;", "        break;", "    }", "}"],
+    build: ["@"],
+    tiles: { a: "$admin = array_find($users, fn($user) => $user->isAdmin());", b: "$admin = array_filter($users, fn($user) => $user->isAdmin());", c: "$admin = array_search(fn($user) => $user->isAdmin(), $users);" },
+    answers: [["a"]],
+    hint: "You want the first match, not every match.",
+    lesson: "array_find() (8.4) returns the first element that passes, or null. array_filter() would hand back an array of every match. 8.4 also added array_any() and array_all()." },
+  { era: 6, title: "LOOK, DON'T TOUCH", release: "PHP 8.4", feature: "Asymmetric visibility",
+    legacy: ["class Order", "{", "    private $total = 0;", "", "    public function getTotal() { return $this->total; }", "}"],
+    build: ["class Order", "{", "    @", "}"],
+    tiles: { a: "public private(set) int $total = 0;", b: "private public(get) int $total = 0;", c: "public readonly(set) int $total = 0;" },
+    answers: [["a"]],
+    hint: "Start with who can read it, then say who can write it with (set).",
+    lesson: "Asymmetric visibility (8.4): anyone can read $order->total, only the class can change it. No getter needed." },
+  { era: 6, title: "NO PARENS NEEDED", release: "PHP 8.4", feature: "new without parentheses",
+    legacy: ["$name = (new Rocket())->name();"],
+    build: ["@"],
+    tiles: { a: "$name = new Rocket()->name();", b: "$name = new Rocket->name();", c: "$name = new (Rocket)->name();" },
+    answers: [["a"]],
+    hint: "The constructor's own parentheses still need to be there.",
+    lesson: "Since 8.4 you can chain straight off new Rocket() without wrapping it in extra parentheses, as long as the constructor call has its ()." },
+  // ----- 8.5 -----
+  { era: 7, title: "PIPE DREAM", release: "PHP 8.5", feature: "|>",
+    legacy: ["$slug = strtolower(trim($input));"],
+    build: ["@"],
+    tiles: { a: "$slug = $input |> trim(...) |> strtolower(...);", b: "$slug = $input |> strtolower(...) |> trim;", c: "$slug = trim(...) |> strtolower(...) |> $input;" },
+    answers: [["a"]],
+    hint: "Start with the value, then list the steps in the order they happen.",
+    lesson: "The pipe operator |> (8.5) reads in the order things happen: take $input, trim it, lowercase it. Each step must be a one-argument callable." },
+  { era: 7, title: "FIRST AND LAST", release: "PHP 8.5", feature: "array_first(), array_last()",
+    legacy: ["$first = reset($items);", "$last = end($items);"],
+    build: ["@", "@"],
+    tiles: { a: "$first = array_first($items);", b: "$last = array_last($items);", c: "$first = $items[0];", d: "$last = array_key_last($items);" },
+    answers: [["a", "b"]],
+    hint: "You want values, and the array might not start at key 0.",
+    lesson: "array_first() and array_last() (8.5) return values without moving the array's internal pointer, and null for an empty array. array_key_last() (7.3) returns the key, not the value." },
+  // ----- 8.6 -----
+  { era: 8, title: "THE PIPELINE", release: "PHP 8.5 + 8.6", feature: "Pipes, partials",
+    legacy: ["function slugify($title)", "{", "    $title = trim($title);", "    $title = strtolower($title);", "    $title = preg_replace('/[^a-z0-9]+/', '-', $title);", "    return trim($title, '-');", "}"],
+    build: ["function slugify(string $title): string", "{", "    return $title", "        @", "        @", "        @", "        @", "}"],
+    tiles: { a: "|> trim(...)", b: "|> strtolower(...)", c: "|> preg_replace('/[^a-z0-9]+/', '-', ?)", d: "|> trim(?, '-');", e: "|> str_slug(...)", f: "|> ucwords(...)" },
+    answers: [["a", "b", "c", "d"], ["b", "a", "c", "d"]],
+    hint: "The pipe (8.5) hands the value to the next callable. In 8.6, a ? marks where the piped value goes.",
+    lesson: "preg_replace('/[^a-z0-9]+/', '-', ?) is partial function application, new in 8.6: the ? leaves a hole, giving a one-argument closure the pipe can call." },
+  { era: 8, title: "SAFE LANDING", release: "PHP 8.6", feature: "clamp()",
+    legacy: ["$volume = (int) $_GET['volume'];", "$volume = max(0, min(100, $volume));"],
+    build: ["$volume = (int) $_GET['volume'];", "@"],
+    tiles: { a: "$volume = clamp($volume, 0, 100);", b: "$volume = clamp(0, 100, $volume);", c: "$volume = $volume |> clamp(0, 100);" },
+    answers: [["a"]],
+    hint: "clamp() takes the value first, then the lower and upper bounds.",
+    lesson: "clamp() (8.6) keeps a value inside a range in one call. It throws a ValueError if min is greater than max. With partials, $volume |> clamp(?, 0, 100) works too." },
+  { era: 8, title: "DEFAULT ORBIT", release: "PHP 8.6", feature: "Readonly defaults",
+    legacy: ["final class Job implements HasRetries", "{", "    public readonly int $maxRetries;", "", "    public function __construct()", "    {", "        $this->maxRetries = 3;", "    }", "}"],
+    build: ["final class Job implements HasRetries", "{", "    @", "}"],
+    tiles: { a: "public readonly int $maxRetries = 3;", b: "public readonly int $maxRetries => 3;", c: "public const int $maxRetries = 3;" },
+    answers: [["a"]],
+    hint: "It's an ordinary default value, now allowed on readonly properties.",
+    lesson: "Before 8.6, giving a readonly property a default was a compile error, so you needed a constructor. Now a fixed value can live right on the property." },
+  { era: 8, title: "PARTIAL ECLIPSE", release: "PHP 8.6", feature: "Partial function application",
+    legacy: ["$phpTitles = array_filter($titles, function ($title) {", "    return str_contains($title, 'PHP');", "});"],
+    build: ["@"],
+    tiles: { a: "$phpTitles = array_filter($titles, str_contains(?, 'PHP'));", b: "$phpTitles = array_filter($titles, str_contains('PHP', ?));", c: "$phpTitles = array_filter($titles, str_contains($title, 'PHP'));" },
+    answers: [["a"]],
+    hint: "The ? stands in for each title. Which argument of str_contains() is the haystack?",
+    lesson: "str_contains(?, 'PHP') (8.6) builds the one-argument closure for you: no function keyword, no return, no variable name to invent." }
+];
+
+
+// ---------- Flight log: swap these two functions for a Spacefast Function backed by env.DB ----------
+const LOG_KEY = "ptm-flight-log";
+const FlightLog = {
+  async list() { try { return JSON.parse(localStorage.getItem(LOG_KEY)) || []; } catch (e) { return []; } },
+  async add(entry) {
+    const all = await this.list(); all.push(entry); all.sort((a, b) => b.score - a.score);
+    try { localStorage.setItem(LOG_KEY, JSON.stringify(all.slice(0, 50))); } catch (e) {}
+    return all;
+  }
+};
+
+// ---------- Sound: all synthesized with Web Audio, no files ----------
+const Sound = (() => {
+  let ctx = null, master = null, muted = false;
+  try { muted = localStorage.getItem("ptm-muted") === "1"; } catch (e) {}
+  function ac() {
+    if (!ctx) {
+      try { ctx = new (window.AudioContext || window.webkitAudioContext)(); master = ctx.createGain(); master.gain.value = 0.7; master.connect(ctx.destination); } catch (e) { return null; }
+    }
+    if (ctx.state === "suspended") ctx.resume().catch(() => {});
+    return ctx;
+  }
+  function tone(f, o) {
+    o = o || {}; if (muted) return; const c = ac(); if (!c) return;
+    const t = c.currentTime + (o.delay || 0), dur = o.dur || 0.12;
+    const osc = c.createOscillator(), g = c.createGain();
+    osc.type = o.type || "sine"; osc.frequency.setValueAtTime(f, t);
+    if (o.to) osc.frequency.exponentialRampToValueAtTime(o.to, t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(o.vol || 0.12, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    osc.connect(g); g.connect(master); osc.start(t); osc.stop(t + dur + 0.05);
+  }
+  function rumble(o) {
+    o = o || {}; if (muted) return; const c = ac(); if (!c) return;
+    const t = c.currentTime + (o.delay || 0), dur = o.dur || 1.4;
+    const buf = c.createBuffer(1, Math.floor(c.sampleRate * dur), c.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const src = c.createBufferSource(); src.buffer = buf;
+    const filt = c.createBiquadFilter(); filt.type = "lowpass"; filt.frequency.setValueAtTime(o.from || 300, t); filt.frequency.exponentialRampToValueAtTime(o.to || 1600, t + dur * 0.6);
+    const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(o.vol || 0.35, t + 0.15); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(filt); filt.connect(g); g.connect(master); src.start(t); src.stop(t + dur);
+  }
+  return {
+    get muted() { return muted; },
+    setMuted(m) { muted = m; try { localStorage.setItem("ptm-muted", m ? "1" : "0"); } catch (e) {} },
+    unlock() { ac(); },
+    click() { tone(1200, { type: "triangle", dur: 0.04, vol: 0.06 }); },
+    load() { tone(520, { type: "square", to: 880, dur: 0.07, vol: 0.05 }); tone(1760, { type: "sine", dur: 0.05, vol: 0.04, delay: 0.06 }); },
+    unload() { tone(700, { type: "square", to: 330, dur: 0.09, vol: 0.05 }); },
+    armed() { tone(880, { type: "sine", dur: 0.08, vol: 0.08 }); tone(1175, { type: "sine", dur: 0.12, vol: 0.08, delay: 0.09 }); },
+    hint() { rumble({ dur: 0.18, vol: 0.06, from: 2000, to: 3000 }); tone(988, { dur: 0.1, vol: 0.07, delay: 0.2 }); tone(1319, { dur: 0.14, vol: 0.07, delay: 0.32 }); },
+    abort() { tone(196, { type: "sawtooth", dur: 0.22, vol: 0.1 }); tone(147, { type: "sawtooth", dur: 0.32, vol: 0.1, delay: 0.24 }); },
+    tick() { tone(1000, { dur: 0.09, vol: 0.12 }); },
+    ignition() { tone(1500, { dur: 0.4, vol: 0.12 }); rumble({ dur: 1.0, vol: 0.25, from: 200, to: 900 }); },
+    liftoff() { rumble({ dur: 1.8, vol: 0.4, from: 150, to: 2200 }); [523, 659, 784, 1047].forEach((f, i) => tone(f, { type: "triangle", dur: 0.22, vol: 0.09, delay: 0.25 + i * 0.09 })); },
+    complete() { [392, 523, 659, 784, 659, 1047].forEach((f, i) => tone(f, { type: "triangle", dur: i === 5 ? 0.7 : 0.18, vol: 0.1, delay: i * 0.13 })); rumble({ dur: 2.4, vol: 0.18, from: 120, to: 600 }); }
+  };
+})();
+
+// ---------- PHP syntax highlighting ----------
+const KW = new Set("abstract array as break case catch class clone const continue default do echo else elseif enum extends final finally fn for foreach function get global if implements instanceof interface isset match namespace new null true false private protected public readonly return set static switch throw trait try unset use while yield".split(" "));
+const TYPES = new Set("string int float bool void mixed never iterable callable object self parent".split(" "));
+const RX = /(\/\*[\s\S]*?\*\/|\/\/.*$)|('(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*")|(#\[[^\]]*\])|(\$[A-Za-z_]\w*)|(\b\d+(?:\.\d+)?\b)|(\\?[A-Za-z_][\w\\]*)|(\|>|=>|\?->|->|\?\?=|\?\?|<=>|\.\.\.|\?|::)/g;
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+function hl(src) {
+  let out = "", last = 0, m;
+  RX.lastIndex = 0;
+  while ((m = RX.exec(src))) {
+    out += esc(src.slice(last, m.index));
+    const tok = m[0], next = src[m.index + tok.length];
+    let cls = "";
+    if (m[1]) cls = "m"; else if (m[2]) cls = "s"; else if (m[3]) cls = "a"; else if (m[4]) cls = "v"; else if (m[5]) cls = "n"; else if (m[7]) cls = "o";
+    else if (m[6]) {
+      const low = tok.toLowerCase();
+      if (KW.has(low) && !(next === "(" && (low === "get" || low === "set"))) cls = "k";
+      else if (TYPES.has(low)) cls = "t";
+      else if (/^\\?[A-Z]/.test(tok)) cls = "c";
+      else if (next === "(") cls = "f";
+    }
+    out += cls ? '<span class="' + cls + '">' + esc(tok) + "</span>" : esc(tok);
+    last = m.index + tok.length;
+  }
+  return out + esc(src.slice(last));
+}
+
+// ---------- State ----------
+const $ = (id) => document.getElementById(id);
+let run, st, timer;
+const slotCount = (S) => S.build.filter((l) => l.includes("@")).length;
+const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const fmt = (n) => Number(n).toLocaleString("en-US");
+const fmtTime = (s) => (s >= 60 ? Math.floor(s / 60) + "m " : "") + (s % 60) + "s";
+
+function show(id) { for (const s of document.querySelectorAll(".screen")) s.hidden = s.id !== id; window.scrollTo(0, 0); }
+
+function newRun(callsign, mode) {
+  const stages = mode === "tour" ? STAGES.slice()
+    : ERAS.map((_, e) => { const pool = STAGES.filter((x) => x.era === e); return pool[Math.floor(Math.random() * pool.length)]; });
+  run = { callsign, mode, stages, total: 0, stage: 0, report: [] };
+}
+function startStage(i) {
+  run.stage = i;
+  const S = run.stages[i];
+  st = { tray: shuffle(Object.keys(S.tiles)), placed: Array(slotCount(S)).fill(null), hint: false, wrong: 0, start: Date.now(), stopped: null, cleared: false, pop: -1, wasArmed: false };
+  $("play").hidden = false; $("result").hidden = true; $("ground").hidden = true; $("msg").textContent = "";
+  render();
+}
+
+function clockText() {
+  if (!isFinite(st.start)) return "T+00:00";
+  const secs = Math.floor(((st.stopped || Date.now()) - st.start) / 1000);
+  return "T+" + String(Math.floor(secs / 60)).padStart(2, "0") + ":" + String(secs % 60).padStart(2, "0");
+}
+
+function renderPath() {
+  const groups = ERAS.map((label, e) => ({ label, idx: run.stages.map((s, i) => (s.era === e ? i : -1)).filter((i) => i >= 0) })).filter((g) => g.idx.length);
+  const state = (i) => (i < run.stage || (i === run.stage && st.cleared) ? "done" : i === run.stage ? "now" : "");
+  const path = $("path");
+  path.style.gridTemplateColumns = groups.map((g) => g.idx.length + "fr").join(" ");
+  path.innerHTML = groups.map((g) => {
+    const states = g.idx.map(state);
+    const segCls = states.every((s) => s === "done") ? "done" : states.includes("now") ? "now" : "";
+    const pips = g.idx.map((i, k) => '<span class="pip ' + states[k] + '" title="Stage ' + (i + 1) + ": " + esc(run.stages[i].title) + '"></span>').join("");
+    return '<li class="seg ' + segCls + '"><span class="seg-top">' + esc(g.label.split(" / ").pop()) + '</span><span class="pips">' + pips + "</span></li>";
+  }).join("");
+  const S = run.stages[run.stage];
+  const inEra = groups.find((g) => g.idx.includes(run.stage));
+  $("path-left").textContent = run.mode === "tour"
+    ? "Release " + S.release.replace("PHP ", "") + " · stage " + (inEra.idx.indexOf(run.stage) + 1) + " of " + inEra.idx.length
+    : "One stage per release · different every flight";
+  $("path-right").textContent = (run.stage + 1) + " / " + run.stages.length;
+}
+
+function render() {
+  const S = run.stages[run.stage];
+  $("g-stage").textContent = "Stage " + (run.stage + 1) + " of " + run.stages.length;
+  $("g-title").textContent = S.title;
+  $("g-release").textContent = S.release;
+  $("g-feature").textContent = S.feature;
+  $("g-fuel").textContent = fmt(run.total);
+  $("g-clock").textContent = clockText();
+  $("fc-label").textContent = "Flight computer · target " + S.release.replace("PHP ", "PHP ");
+  renderPath();
+  $("legacy").innerHTML = S.legacy.map((l) => '<div class="ln"><span class="lc">' + (hl(l) || " ") + "</span></div>").join("");
+  let k = 0;
+  const firstEmpty = st.placed.indexOf(null);
+  $("build").innerHTML = S.build.map((l) => {
+    if (!l.includes("@")) return '<div class="ln"><span class="lc">' + (hl(l) || " ") + "</span></div>";
+    const i = k++, id = st.placed[i], parts = l.split("@");
+    const inner = id
+      ? '<button type="button" class="slot full' + (i === st.pop ? " pop" : "") + '" data-slot="' + i + '" aria-label="Unload module ' + (i + 1) + '">' + hl(S.tiles[id]) + "</button>"
+      : '<span class="slot empty' + (i === firstEmpty ? " next" : "") + '">AWAITING MODULE ' + (i + 1) + "</span>";
+    return '<div class="slotline"><span class="lc">' + hl(parts[0]) + "</span>" + inner + '<span class="lc">' + hl(parts[1] || "") + "</span></div>";
+  }).join("");
+  st.pop = -1;
+  const filled = st.placed.filter(Boolean).length, total = st.placed.length, armed = filled === total;
+  $("loaded").textContent = filled + " / " + total + " loaded";
+  const used = new Set(st.placed.filter(Boolean));
+  let n = 0;
+  $("tiles").innerHTML = st.tray.filter((id) => !used.has(id)).map((id) =>
+    '<button type="button" class="tile" data-tile="' + id + '">' + (++n <= 9 ? "<kbd>" + n + "</kbd>" : "") + "<span>" + hl(S.tiles[id]) + "</span></button>").join("");
+  $("hint-btn").hidden = st.hint;
+  $("launch").classList.toggle("armed", armed);
+  $("status").classList.toggle("armed", armed);
+  $("status-text").textContent = armed ? "Armed · ready for launch" : "Load " + (total - filled) + " more module" + (total - filled === 1 ? "" : "s");
+  if (armed && !st.wasArmed && !st.cleared) Sound.armed();
+  st.wasArmed = armed;
+}
+
+function place(id) { if (st.cleared || !isFinite(st.start)) return; const i = st.placed.indexOf(null); if (i < 0) return; st.placed[i] = id; st.pop = i; $("msg").textContent = ""; Sound.load(); render(); }
+function unplace(i) { if (st.cleared || !st.placed[i]) return; st.placed[i] = null; $("msg").textContent = ""; Sound.unload(); render(); }
+function unplaceLast() { for (let i = st.placed.length - 1; i >= 0; i--) if (st.placed[i]) return unplace(i); }
+function useHint() { if (st.hint || st.cleared) return; st.hint = true; $("ground-text").innerHTML = esc(run.stages[run.stage].hint); $("ground").hidden = false; Sound.hint(); render(); }
+
+function launch() {
+  if (st.cleared || !isFinite(st.start)) return;
+  const S = run.stages[run.stage], p = st.placed;
+  if (p.includes(null)) { $("msg").textContent = "Not armed: load every slot before launch."; Sound.click(); return; }
+  let ok, right;
+  if (S.orderless) {
+    const ans = new Set(S.answers[0]); right = p.filter((x) => ans.has(x)).length; ok = right === ans.size;
+  } else {
+    right = Math.max(...S.answers.map((a) => a.filter((x, i) => p[i] === x).length));
+    ok = S.answers.some((a) => a.every((x, i) => p[i] === x));
+  }
+  const fc = $("fc");
+  if (!ok) {
+    st.wrong++;
+    $("msg").textContent = "Launch aborted (−10). " + right + " of " + p.length + " modules are in the right place.";
+    fc.classList.remove("shake"); void fc.offsetWidth; fc.classList.add("shake");
+    Sound.abort();
+    return;
+  }
+  st.cleared = true; st.stopped = Date.now();
+  const secs = Math.floor((st.stopped - st.start) / 1000);
+  const speed = Math.max(0, 50 - Math.max(0, secs - 10));
+  const flawless = !st.hint && st.wrong === 0;
+  const earned = Math.max(25, Math.round((100 + speed - (st.hint ? 20 : 0) - st.wrong * 10) * (flawless ? 1.5 : 1)));
+  run.total += earned;
+  run.report.push({ stage: S.title, release: S.release, feature: S.feature, secs, hint: st.hint, wrong: st.wrong, earned, flawless });
+  const rows = [["Stage cleared", "+100"], ["Speed bonus (" + secs + "s)", "+" + speed]];
+  if (st.hint) rows.push(["Ground support", "−20"]);
+  if (st.wrong) rows.push(["Aborts ×" + st.wrong, "−" + st.wrong * 10]);
+  if (flawless) rows.push(["Flawless", "×1.5"]);
+  rows.push(["Fuel earned", fmt(earned)]);
+  $("r-bd").innerHTML = rows.map((r, i) => '<div class="bd' + (i === rows.length - 1 ? " total" : "") + '"><span>' + r[0] + '</span><span class="ok">' + r[1] + "</span></div>").join("");
+  $("r-title").textContent = "Liftoff · +" + earned + " fuel";
+  $("r-lesson").innerHTML = esc(S.lesson);
+  $("r-flawless").hidden = !flawless;
+  $("next").textContent = run.stage + 1 < run.stages.length ? "NEXT STAGE →" : "COMPLETE MISSION →";
+  $("play").hidden = true;
+  const r = $("result"); r.hidden = false;
+  const rocket = r.querySelector(".rocket"); rocket.style.animation = "none"; void rocket.offsetWidth; rocket.style.animation = "";
+  fc.classList.remove("flash"); void fc.offsetWidth; fc.classList.add("flash");
+  Sound.liftoff();
+  render();
+  $("next").focus({ preventScroll: true });
+  r.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+function rankFor(ratio) {
+  if (ratio >= 0.9) return ["FLIGHT DIRECTOR", "Near-perfect flight. You'd pass a PHP 8.6 code review in your sleep."];
+  if (ratio >= 0.75) return ["COMMANDER", "Steady hands. A couple of features to revisit and you're running the show."];
+  if (ratio >= 0.5) return ["PILOT", "You made it to 2026. The lessons on each stage are worth a second read."];
+  return ["CADET", "Every crew starts somewhere. Fly again, the stages shuffle each time."];
+}
+
+async function debrief() {
+  clearInterval(timer);
+  const n = run.stages.length;
+  const flawless = run.report.filter((r) => r.flawless).length;
+  const secs = run.report.reduce((a, r) => a + r.secs, 0);
+  const [rank, note] = rankFor(run.total / (n * 225));
+  $("d-crew").textContent = "Mission complete · crew " + run.callsign + " · " + (run.mode === "tour" ? "Grand tour" : "Standard mission");
+  $("d-rank").textContent = rank;
+  $("d-rank-note").textContent = note;
+  $("d-fuel").textContent = fmt(run.total);
+  $("d-flawless").textContent = flawless + " / " + n;
+  $("d-time").textContent = fmtTime(secs);
+  $("d-table").innerHTML = run.report.map((r, i) =>
+    "<tr><td>" + (i + 1) + " · " + esc(r.stage) + '<span class="rel">' + esc(r.release) + "</span></td><td>" + esc(r.feature) + '</td><td class="num">' + r.secs + "s</td><td>" + (r.hint ? '<span class="warn">yes</span>' : "—") + '</td><td class="num">' + (r.wrong ? '<span class="warn">' + r.wrong + "</span>" : "0") + '</td><td class="num' + (r.flawless ? " ok" : "") + '">' + r.earned + "</td></tr>").join("");
+  const entry = { name: run.callsign, score: run.total, mode: run.mode, at: Date.now() };
+  const all = await FlightLog.add(entry);
+  $("d-place").textContent = "#" + (all.findIndex((e) => e.at === entry.at) + 1);
+  renderLog($("log-debrief"), all, entry.at);
+  show("debrief");
+  Sound.complete();
+}
+
+function renderLog(el, all, mine) {
+  if (!all.length) { el.innerHTML = '<span class="empty-log">No crews logged yet. Be the first.</span>'; return; }
+  el.innerHTML = all.slice(0, 8).map((e, i) =>
+    '<div class="' + (e.at === mine ? "me" : "") + '"><span><span class="rk">' + (i + 1) + "</span>" + esc(e.name) + (e.mode === "tour" ? ' <span class="chip" style="padding:1px 7px;font-size:10px">TOUR</span>' : "") + '</span><span style="color:var(--orange)">' + fmt(e.score) + "</span></div>").join("");
+}
+
+function countdown(done) {
+  const c = $("count"), n = $("count-n"), sub = $("count-sub");
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return done();
+  let i = 3; c.hidden = false; n.textContent = i; sub.textContent = "T-MINUS"; Sound.tick();
+  const t = setInterval(() => {
+    i--;
+    if (i > 0) { n.textContent = i; Sound.tick(); }
+    else if (i === 0) { n.textContent = "GO"; sub.textContent = "IGNITION"; Sound.ignition(); }
+    else { clearInterval(t); c.hidden = true; done(); }
+  }, 700);
+}
+
+function begin() {
+  Sound.unlock();
+  const name = ($("callsign").value.trim() || "ANON CREW").toUpperCase().slice(0, 16);
+  try { localStorage.setItem("ptm-callsign", name); } catch (err) {}
+  const mode = (document.querySelector("input[name=mode]:checked") || {}).value || "standard";
+  newRun(name, mode); show("game"); startStage(0);
+  st.start = Infinity;
+  countdown(() => { st.start = Date.now(); render(); });
+  clearInterval(timer);
+  timer = setInterval(() => { if (st && !st.cleared && isFinite(st.start)) $("g-clock").textContent = clockText(); }, 1000);
+}
+
+async function toBriefing() { renderLog($("log-brief"), await FlightLog.list()); show("briefing"); }
+
+function drawScene() {
+  // deterministic star field + launch pad, drawn once
+  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  let stars = "";
+  for (let i = 0; i < 70; i++) { const x = rnd() * 480, y = rnd() * 300, r = rnd() * 1.4 + 0.3; stars += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + r.toFixed(2) + '" fill="#fff" opacity="' + (0.3 + rnd() * 0.6).toFixed(2) + '"/>'; }
+  let truss = "";
+  for (let y = 150; y < 380; y += 22) truss += '<path d="M318 ' + y + "l26 22M344 " + y + 'l-26 22" stroke="#3F4A52" stroke-width="2"/>';
+  $("scene").innerHTML =
+    '<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#070B16"/><stop offset=".65" stop-color="#14203A"/><stop offset="1" stop-color="#3A2A2A"/></linearGradient>' +
+    '<radialGradient id="glow" cx=".5" cy="1" r=".6"><stop offset="0" stop-color="#FF8A1F" stop-opacity=".55"/><stop offset="1" stop-color="#FF8A1F" stop-opacity="0"/></radialGradient>' +
+    '<linearGradient id="hull" x1="0" x2="1"><stop offset="0" stop-color="#F4EFE2"/><stop offset=".6" stop-color="#DCD5C4"/><stop offset="1" stop-color="#A9A291"/></linearGradient></defs>' +
+    '<rect width="480" height="440" fill="url(#sky)"/>' + stars +
+    '<circle cx="390" cy="70" r="26" fill="#E9E4D6" opacity=".9"/><circle cx="400" cy="62" r="24" fill="#0B1220" opacity=".95"/>' +
+    '<ellipse cx="240" cy="440" rx="300" ry="120" fill="url(#glow)"/>' +
+    '<path d="M0 392 Q120 370 240 384 T480 380 V440 H0z" fill="#121820"/>' +
+    '<rect x="314" y="140" width="34" height="250" fill="none" stroke="#56636D" stroke-width="3"/>' + truss +
+    '<path d="M314 200h-38M314 280h-30" stroke="#56636D" stroke-width="4"/><circle cx="331" cy="134" r="5" fill="#FF3B2F"/>' +
+    '<g transform="translate(206 120)"><path d="M34 0C58 30 66 90 66 170H2C2 90 10 30 34 0z" fill="url(#hull)"/>' +
+    '<path d="M34 0C48 26 56 70 58 120" stroke="#fff" stroke-width="2" fill="none" opacity=".5"/>' +
+    '<rect x="2" y="96" width="64" height="16" fill="#202224"/><text x="34" y="108.5" text-anchor="middle" font-family="Oswald,sans-serif" font-size="11" letter-spacing="2" fill="#FF8A1F">PHP 8.6</text>' +
+    '<circle cx="34" cy="60" r="11" fill="#08120D" stroke="#4CD38A" stroke-width="3"/><circle cx="30" cy="56" r="3" fill="#4CD38A" opacity=".6"/>' +
+    '<path d="M2 130 L-22 190 L2 176zM66 130 L90 190 L66 176z" fill="#C8321E"/><path d="M14 170h40l-6 22H20z" fill="#3A3E41"/></g>' +
+    '<path d="M150 392 h180 v10 H150z" fill="#2E3133"/>' +
+    '<path d="M0 402 H480" stroke="#FF8A1F" stroke-opacity=".25"/>';
+}
+
+// ---------- Events ----------
+$("callsign").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); begin(); } });
+$("begin").addEventListener("click", begin);
+$("tiles").addEventListener("click", (e) => { const b = e.target.closest("[data-tile]"); if (b) place(b.dataset.tile); });
+$("build").addEventListener("click", (e) => { const b = e.target.closest("[data-slot]"); if (b) unplace(+b.dataset.slot); });
+$("hint-btn").addEventListener("click", useHint);
+$("launch").addEventListener("click", launch);
+$("next").addEventListener("click", () => { Sound.click(); if (run.stage + 1 < run.stages.length) startStage(run.stage + 1); else debrief(); });
+$("again").addEventListener("click", () => { Sound.click(); begin(); });
+$("brief-btn").addEventListener("click", () => { Sound.click(); toBriefing(); });
+for (const r of document.querySelectorAll("input[name=mode]")) r.addEventListener("change", () => { Sound.unlock(); Sound.click(); });
+function syncMute() {
+  const m = Sound.muted;
+  $("mute").setAttribute("aria-pressed", String(m));
+  $("mute").setAttribute("aria-label", m ? "Sound off. Press to turn sound on." : "Sound on. Press to mute.");
+  $("mute-label").textContent = m ? "SOUND OFF" : "SOUND ON";
+  $("wave").toggleAttribute("hidden", m); $("cross").toggleAttribute("hidden", !m);
+}
+$("mute").addEventListener("click", () => { Sound.setMuted(!Sound.muted); syncMute(); Sound.unlock(); Sound.click(); });
+document.addEventListener("keydown", (e) => {
+  if ($("game").hidden || !st || !isFinite(st.start) || e.target.tagName === "INPUT") return;
+  if (st.cleared) { if (e.key === "Enter" && document.activeElement !== $("next")) { e.preventDefault(); $("next").click(); } return; }
+  if (/^[1-9]$/.test(e.key)) { const b = $("tiles").querySelectorAll("[data-tile]")[+e.key - 1]; if (b) place(b.dataset.tile); }
+  else if (e.key === "Backspace") { e.preventDefault(); unplaceLast(); }
+  else if (e.key === "h" || e.key === "H") useHint();
+  else if (e.key === "Enter" && !(document.activeElement && document.activeElement.tagName === "BUTTON")) { e.preventDefault(); launch(); }
+});
+
+// ---------- Boot ----------
+(async () => {
+  const eraCount = ERAS.length;
+  $("m-std").textContent = eraCount + " stages, one random pick per release. Different every flight.";
+  $("m-tour").textContent = "All " + STAGES.length + " stages, PHP 7.0 through 8.6.";
+  try { const saved = localStorage.getItem("ptm-callsign"); if (saved) $("callsign").value = saved; } catch (e) {}
+  drawScene(); syncMute();
+  renderLog($("log-brief"), await FlightLog.list());
+})();
+}
+</script>
+</body>
+</html>
